@@ -1521,6 +1521,7 @@ void renderer_save_texture_alpha(id<MTLTexture> tex, const char *path) {
     LOG("[metal] saved alpha %s (%lux%lu, max %u)\n", path, (unsigned long)w, (unsigned long)h, amax);
 }
 static float g_shot_crop[4] = {0, 0, 1, 1};  // presented crop of the current frame (screenshots match it)
+const float *vk_shot_crop(void) { return g_shot_crop; }  // (menu.mm overlay_corner: the corner of the picture, not of the window)
 static float g_shot_frac[2] = {1, 1};        // the part of the game image its contents occupy (Dynamic: shots take that part)
 static bool g_save_upright;  // (set around saves of the window image: test shots under any name)
 void renderer_save_texture(id<MTLTexture> tex, const char *path) {

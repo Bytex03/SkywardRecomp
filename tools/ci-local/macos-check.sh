@@ -44,5 +44,20 @@ for m in runtime/nvn/*.m; do
   dup=$(grep -oE '^[A-Za-z_][A-Za-z0-9_ *]*[ *][a-z_0-9]+\([^;]*\) *\{' "$m" | grep -v '^else' | sed -E 's/\(.*//; s/.*[ *]//' | sort | uniq -d || true)
   [ -z "$dup" ] || bad="$bad $m:$dup(twice)"
 done
+# the Metal files themselves, preprocessed with empty Apple headers: what they call must not exist in the Vulkan backend only
+grep -hoE '^ *#import <[^>]+>' "${METAL[@]}" | sed 's/.*<//; s/>//' | sort -u | while read -r h; do
+  mkdir -p "$WORK/stub/${h%/*}" && : > "$WORK/stub/$h"
+done
+: > "$WORK/metal.ii"
+for f in "${METAL[@]}"; do
+  "$CLANG" -E -P -x objective-c++ -std=c++17 -I"$WORK/stub" -Iruntime -Iruntime/nvn -Ithird_party/imgui -Ithird_party/imgui/backends -I"$DEPS/include" \
+    "$f" >> "$WORK/metal.ii" 2> "$WORK/metal.err" || { echo "macos-check: $f does not preprocess" >&2; tail -5 "$WORK/metal.err" >&2; exit 1; }
+done
+defs='^[A-Za-z][A-Za-z0-9_ *]*[ *][a-z_0-9]+\([^;]*\{'
+names() { sed -E 's/\(.*//; s/.*[ *]//' | sort -u; }
+calls=$(grep -oE '[a-z_][a-z_0-9]*\(' "$WORK/metal.ii" | tr -d '(' | sort -u)
+for f in $(comm -12 <(cat runtime/nvn/vulkan/*.c runtime/nvn/vulkan/*.cpp | grep -hoE "$defs" | grep -v '^static' | names) <(echo "$calls")); do
+  grep -qx "_$f" <<< "$have" || grep -qE "(^|[ *])$f\([^;]*\{" "$WORK/metal.ii" || bad="$bad $f"
+done
 [ -z "$bad" ] || { echo "macos-check: the macOS link would fail:$bad" >&2; exit 1; }
 echo "macos-check: ok no function of the app is missing or defined twice"

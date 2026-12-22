@@ -196,44 +196,57 @@ jobs:
       - name: Rust extractor (skywardextract)
         run: cargo build --release --locked --manifest-path builder/Cargo.toml -p skyward-extractor
       - name: Repo tests (builder/crates/repotests)
-        run: PKG_CONFIG_PATH="$(brew --prefix ffmpeg)/lib/pkgconfig" cargo test --no-fail-fast --locked --manifest-path builder/Cargo.toml -p skyward-repotests -- build_cache compile_pool gamebuild_resume save movie_audio movie_frame_rate movie_texture_output settings prepare_windowless delete_guard game_find data_move save_backup dynres gpu_caps dlss_guard game_scene present_slots present_measure frameinterp framegen_sched hud_census actor_census docs_hooks stack window_crop pace fps_target perfstat boundaries slowframe pcache game_addresses sound_list sound_mix vulkan_sync_errors
+        # (Homebrew keeps libarchive out of the default paths: macOS has a library of that name, without headers)
+        run: |
+          export CPATH="$(brew --prefix libarchive)/include" LIBRARY_PATH="$(brew --prefix libarchive)/lib"
+          PKG_CONFIG_PATH="$(brew --prefix ffmpeg)/lib/pkgconfig" cargo test --no-fail-fast --locked --manifest-path builder/Cargo.toml -p skyward-repotests -- build_cache compile_pool gamebuild_resume save movie_audio movie_frame_rate movie_texture_output settings prepare_windowless delete_guard game_find data_move save_backup dynres gpu_caps dlss_guard game_scene present_slots present_measure frameinterp framegen_sched hud_census actor_census docs_hooks stack window_crop pace fps_target perfstat boundaries slowframe pcache game_addresses sound_list sound_mix vulkan_sync_errors
       - name: SIMD rounding and host-state regression
+        if: ${{ !cancelled() }}  # (one run shows every failure)
         run: |
           clang -std=gnu11 -O1 -pthread tools/test_simd_rounding.c -o build/test-simd-rounding
           build/test-simd-rounding
       - name: Kernel condition-variable regression
+        if: ${{ !cancelled() }}
         run: |
           clang -O2 -pthread tools/test_condvar.c -o build/test-condvar
           build/test-condvar
       - name: Controller light colours
+        if: ${{ !cancelled() }}
         run: |
           clang -std=gnu11 -O1 tools/test_led.c -lm -o build/test-led
           build/test-led
       - name: Update check tags (order and labels)
+        if: ${{ !cancelled() }}
         run: |
           clang++ -std=c++17 -O1 tools/test_update_tags.cpp -o build/test-update-tags
           build/test-update-tags
       - name: Update install asset choice and checksum list
+        if: ${{ !cancelled() }}
         run: |
           clang++ -std=c++17 -O1 tools/test_update_install.cpp -o build/test-update-install
           build/test-update-install
       - name: Native FSR 4 install (URL guard, ELF check, release tag)
+        if: ${{ !cancelled() }}
         run: |
           clang++ -std=c++17 -O1 tools/test_fsr_install.cpp -o build/test-fsr-install
           build/test-fsr-install
       - name: Controller rumble (HID bridge to SDL, fake gamepad)
+        if: ${{ !cancelled() }}
         run: |
           clang -std=gnu11 -O2 -I"$(brew --prefix sdl3)/include" -L"$(brew --prefix sdl3)/lib" tools/test_rumble.c -lSDL3 -o build/test-rumble
           build/test-rumble
       - name: Keyboard + Mouse preset (no clashes, WASD, reserved keys)
+        if: ${{ !cancelled() }}
         run: |
           clang -std=gnu11 -O2 -I"$(brew --prefix sdl3)/include" tools/test_kbm_preset.c -o build/test-kbm-preset
           build/test-kbm-preset
       - name: Controller in use (two virtual gamepads, #455)
+        if: ${{ !cancelled() }}
         run: |
           clang -std=gnu11 -O2 -I"$(brew --prefix sdl3)/include" -L"$(brew --prefix sdl3)/lib" tools/test_active_pad.c -lSDL3 -o build/test-active-pad
           build/test-active-pad
       - name: Shader translator instruction semantics
+        if: ${{ !cancelled() }}
         run: tools/test_translate_ops.sh
 
   # Windows ARM64: ci-arm64.yml (native runner, by hand and for releases). Cross build: docs/BUILD-windows.md.

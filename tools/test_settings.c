@@ -28,6 +28,17 @@ int main(int argc, char **argv) {
         g_gpu_tier = GPU_TIER_HIGH;
         settings_apply_pending(UPSCALE_FSR);  // (a High card that runs FSR 4: Native AA at the display's size)
         assert(!g_settings.recommended_pending);
+#ifdef __APPLE__  // (Apple Silicon has presets of its own: MetalFX, always the game's own rate)
+        assert(g_settings.upscaler == UPSCALE_METALFX_AA && !g_settings.upscaler_auto && g_settings.antialias == AA_OFF);
+        assert(g_settings.fps_target == FPS_AUTO && g_settings.framegen == FRAMEGEN_OFF);
+        assert(g_settings.shadow_quality == SHADOW_HIGH && g_settings.ao_quality == AO_HIGH && g_settings.anisotropy == 16);
+        settings_apply_recommended(GPU_TIER_HIGH, -1);  // (no MetalFX Temporal here: Spatial and SMAA)
+        assert(g_settings.upscaler == UPSCALE_METALFX && g_settings.antialias == AA_SMAA);
+        settings_apply_recommended(GPU_TIER_MID, UPSCALE_METALFX_TEMPORAL);
+        assert(g_settings.upscaler == UPSCALE_METALFX_TEMPORAL && g_settings.antialias == AA_OFF);
+        settings_apply_pending(UPSCALE_METALFX_TEMPORAL);  // (nothing queued now: unchanged)
+        assert(g_settings.upscaler == UPSCALE_METALFX_TEMPORAL);
+#else
         assert(g_settings.upscaler == UPSCALE_FSR_AA && !g_settings.upscaler_auto && g_settings.antialias == AA_OFF);
         assert(g_settings.fps_target == FPS_120 && g_settings.framegen == FRAMEGEN_AUTO);
         assert(g_settings.shadow_quality == SHADOW_HIGH && g_settings.ao_quality == AO_HIGH && g_settings.anisotropy == 16);
@@ -42,6 +53,7 @@ int main(int argc, char **argv) {
         assert(g_settings.fps_target == FPS_AUTO && g_settings.framegen == FRAMEGEN_OFF);
         settings_apply_pending(UPSCALE_FSR);  // (nothing queued now: unchanged)
         assert(g_settings.upscaler == g_default_upscaler);
+#endif
         return 0;
     }
     if (argc == 3 && !strcmp(argv[1], "temporal-default")) {  // "auto" is the best temporal engine on a High card, every start

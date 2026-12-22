@@ -752,7 +752,7 @@ pub fn rust_runtime_library(scratch: &Scratch) -> (String, &'static [&'static st
     } else if cfg!(target_os = "linux") {
         &["-lgcc_s", "-lutil", "-lrt", "-lpthread", "-lm", "-ldl"]
     } else {
-        &["-lm"]
+        &["-framework", "Security", "-framework", "CoreFoundation", "-liconv", "-lm"]
     };
     (target.join("debug/libskyward_runtime.a").to_string_lossy().into_owned(), after)
 }

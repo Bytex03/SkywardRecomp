@@ -364,6 +364,7 @@ fn settings() {
     // issue #46: the start screen queues the recommended settings; the game applies them
     let (saved, _) = c.case(exe, &["recommended_pending = 1"], &["recommended"], &[]);
     assert!(saved.contains("recommended_pending = 0\n"), "{saved}"); // (applied once: saved as done)
+    c.case(gate_exe, &["recommended_pending = 1"], &["recommended"], &[]); // (the macOS presets, on this machine too)
     count += 1;
     // "auto" is the best temporal engine on a High-tier card on every start; a named upscaler is never touched
     for (line, chosen) in

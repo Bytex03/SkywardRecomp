@@ -27,8 +27,8 @@ Run from a shell that has `C:\msys64\ucrt64\bin` on PATH (SDL3, FFmpeg, Vulkan, 
 
 NVIDIA DLSS / DLAA (optional, RTX GPUs, x86-64): `tools/fetch_ngx.sh` downloads NVIDIA's DLSS SDK at its pinned
 release into `build/ngx-sdk` (not committed: NVIDIA's license). Then `export LARECOMP_NGX_SDK=$(cygpath -m build/ngx-sdk)`
-before `make`, and copy `build/ngx-sdk/nvngx_dlss.dll` next to the exe; `make dist` does that itself. The release
-workflows build this way.
+before `make` to compile the engine in. The DLLs are not shipped in the zip: players put `nvngx_dlss.dll` /
+`nvngx_dlssg.dll` beside the exe or in the data folder themselves. AMD's FSR DLLs likewise stay out of the zip.
 
 ## Windows ARM64 (experimental, cross-built from x64)
 

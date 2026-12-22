@@ -26,9 +26,9 @@ AppImages, checks the packages, and publishes them on a GitHub release with a `S
 | Job | What |
 |---|---|
 | `check` | tag == `LARECOMP_VERSION` at the commit (else it fails with the two values); the commit is on `main`; an existing tag points at this commit; the Makefile still has `-fno-sanitize=undefined` |
-| `tests` | `test_game_find.py`, `test_gamebuild_resume.py`, `test_build_cache.py`, `test_delete_guard.py`, `test_extract_update.py` (the 1.0.1 update merge; in a venv with `cryptography`) in the CI container |
+| `tests` | `builder/crates/repotests/tests/ctests.rs`, `builder/crates/repotests/tests/gamebuild_resume.rs`, `builder/crates/repotests/tests/native_tests.rs`, `builder/crates/repotests/tests/native_tests.rs`, `builder/crates/extractor/tests/` (the 1.0.1 update merge; in a venv with `cryptography`) in the CI container |
 | `windows` | the same tests under MSYS2 (real junctions), `make dist`, no-game-code scan, package smoke check |
-| `windows-arm64` | native `windows-11-arm`: `make ARCH=aarch64 dist`, `tools/arm64_pe_audit.py` on the app, helpers and the whole package, smoke check (a failure here warns and the release still publishes without its zip) |
+| `windows-arm64` | native `windows-11-arm`: `make ARCH=aarch64 dist`, `skytools arm64-pe-audit` on the app, helpers and the whole package, smoke check (a failure here warns and the release still publishes without its zip) |
 | `linux` (x86_64 + aarch64) | `make appimage`, no-game-code scan, package smoke check on the unpacked AppImage |
 | `macos` | GitHub-hosted `macos-15`: `make deps`, `make dmg`, no-game-code scan (a failure here warns and the release publishes without its .dmg) |
 | `publish` | only when all of the above passed: `SHA256SUMS`, generated notes, `gh release create` |
@@ -44,6 +44,7 @@ If any job fails, nothing is published.
 
 - **Re-run** a failed release: *Actions -> Release (auto) -> Run workflow*, `tag` = the tag (or "Re-run failed jobs" on
   the run). If the release exists, its files are replaced (`--clobber`) and the notes rewritten.
+- **Build every package of a branch without a tag or a release:** `gh workflow run release-auto.yml --ref <branch> -f tag=ci-test-<anything> -f publish=false`; the files are the run's artifacts.
 - **Dry run** of the workflow itself: push a tag `ci-test-<anything>` on the commit to try (works from any branch), or, once the file is on `main`, run it with `tag` = `ci-test-<anything>` and `ref` = a branch. The tag may
   differ from `LARECOMP_VERSION`, need not be on `main`, and the release is a *prerelease*, not *latest*. `test-*` tags
   are prereleases too. Delete the test release and tag afterwards.

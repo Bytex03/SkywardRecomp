@@ -8,7 +8,7 @@ no game files and no keys, and does not help you obtain them.
 | | |
 |---|---|
 | OS | Windows 10/11 (x86-64), or Linux x86-64 (glibc 2.35+; see [linux.md](linux.md), including Fedora / Bazzite) |
-| CPU | x86-64 with AVX2 / FMA (about 2013 or newer) |
+| CPU | x86-64 with AVX2 / FMA (about 2013 or newer); a build with `GAME_ISA=v2` runs on AVX-only CPUs (Sandy Bridge / 2011 or newer) |
 | GPU | Vulkan 1.3 driver |
 | Disk | about 12 GB free for the game files, plus about 2-3 GB for the compiler's work files |
 | RAM | 8 GB or more; the one-time compile runs several compiler processes at once, each needs roughly 0.5-1.5 GB |

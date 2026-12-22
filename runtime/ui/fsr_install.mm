@@ -124,6 +124,14 @@ static void *install_thread(void *) {
             if (!mods_http_download(sums_url.c_str(), sums.c_str(), &opts, err, sizeof err))
                 return fail("FSR 4 isn't available to download for this version yet. Nothing was installed.");
         }
+        std::string have_want;  // (an older version of the app put this same file here: 70 MB not fetched again)
+        if (update_sha256sums_lookup(read_file(sums, 1u << 20), FSR_NATIVE_ASSET, &have_want) &&
+            file_sha256(dest_dir + "/" FSR_NATIVE_FILE) == have_want) {
+            fprintf(stderr, "[launcher] fsr: %s/" FSR_NATIVE_FILE " is this release's file already\n", dest_dir.c_str());
+            plat_remove_tree(stage.c_str());
+            g_state = FI_DONE;
+            return NULL;
+        }
         ModsHttpOpts opts;
         mods_http_defaults(&opts);
         opts.max_bytes = 400ull << 20;  // (about 70 MB; a response far past that is not this file)

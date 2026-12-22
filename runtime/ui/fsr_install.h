@@ -11,7 +11,7 @@
 #include "update_install.h"  // UP_*, update_asset_url_ok
 
 // The release that holds the files below. Bump it when the build changes (a new fsr4up-vk commit or AMD SDK): the
-// workflow, the script and the app all read this line (tools/test_fsr_native_packaging.py keeps them equal).
+// workflow, the script and the app all read this line (builder/crates/repotests/tests/text_checks2.rs keeps them equal).
 #define FSR_NATIVE_TAG "fsr4-native-1"
 // The release file and its checksum list, and the name fsr.c loads from the data folder's fsr/ (probe in fsr.c).
 #define FSR_NATIVE_ASSET "SkywardRecomp-fsr4-linux-x86_64.so"

@@ -31,6 +31,8 @@ fetch https://github.com/libsdl-org/SDL/releases/download/release-3.4.18/SDL3-3.
       9c75cf16330322c217dedd2e0609f1124f1b54b8633e763467b4684d0f4334a3 SDL3-3.4.18.tar.gz
 fetch https://ffmpeg.org/releases/ffmpeg-9.0.2.tar.xz \
       8c3850283eb25fa026482078a04051e0be17347b09ef81a0849bec15a96e002e ffmpeg-9.0.2.tar.xz
+fetch https://github.com/videolan/dav1d/archive/refs/tags/1.5.4.tar.gz \
+      a1d5b63d2d38ec9bd03acf643caa51fa22edd1e89c5a109c4807717216bbec07 dav1d-1.5.4.tar.gz
 fetch https://github.com/keystone-engine/keystone/archive/refs/tags/0.9.2.tar.gz \
       c9b3a343ed3e05ee168d29daf89820aff9effb2c74c6803c2d9e21d55b5b7c24 keystone-0.9.2.tar.gz
 fetch "https://github.com/astral-sh/python-build-standalone/releases/download/20260924/cpython-3.12.14%2B20260924-aarch64-apple-darwin-install_only.tar.gz" \
@@ -46,14 +48,25 @@ if [ ! -f "$P/lib/libSDL3.0.dylib" ]; then
     cmake --build "$S/sdl/build" -j"$JOBS" && cmake --install "$S/sdl/build"
 fi
 
+# dav1d (BSD-2-Clause): the CPU AV1 decoder FFmpeg's libdav1d decoder uses (shared: libdav1d.dylib ships in Frameworks).
+if [ ! -f "$P/lib/libdav1d.dylib" ]; then
+    unpack dav1d-1.5.4.tar.gz dav1d
+    (cd "$S/dav1d" && CFLAGS="-mmacosx-version-min=$MIN $MAPFLAGS" LDFLAGS="-mmacosx-version-min=$MIN" \
+        meson setup build --prefix="$P" --libdir=lib --buildtype=release --default-library=shared \
+        -Denable_tools=false -Denable_tests=false -Denable_examples=false -Db_ndebug=true \
+        && ninja -C build install)
+    cp "$S/dav1d/COPYING" "$P/dav1d-COPYING"
+fi
+
 if [ ! -f "$P/lib/libavcodec.dylib" ]; then
     unpack ffmpeg-9.0.2.tar.xz ffmpeg
-    (cd "$S/ffmpeg" && ./configure --prefix="$NEUTRAL" --cc=clang --arch=arm64 --enable-shared --disable-static \
+    (cd "$S/ffmpeg" && PKG_CONFIG_PATH="$P/lib/pkgconfig" ./configure --prefix="$NEUTRAL" --cc=clang --arch=arm64 --enable-shared --disable-static \
         --extra-cflags="-mmacosx-version-min=$MIN" --extra-ldflags="-mmacosx-version-min=$MIN" \
         --disable-autodetect --disable-programs --disable-doc --disable-network --disable-avdevice --disable-avfilter \
         --disable-swresample --disable-everything \
         --enable-protocol=file --enable-demuxer=matroska,mov,image2,image_jpeg_pipe,image_png_pipe \
-        --enable-decoder=vp9,vp8,vorbis,opus,h264,aac,mjpeg,png --enable-parser=vp9,vp8,vorbis,opus,h264,aac,mjpeg,png \
+        --enable-libdav1d --enable-decoder=vp9,vp8,vorbis,opus,h264,aac,mjpeg,png,libdav1d \
+        --enable-parser=vp9,vp8,vorbis,opus,h264,aac,mjpeg,png,av1 \
         --install-name-dir='@rpath' && make -j"$JOBS" && rm -rf "$S/ffmpeg-root" && make install DESTDIR="$S/ffmpeg-root")
     cp -R "$S/ffmpeg-root$NEUTRAL"/. "$P"/
     sed -i '' "s|$NEUTRAL|$P|g" "$P"/lib/pkgconfig/lib{avformat,avcodec,avutil,swscale}.pc  # (pkg-config: the real place)

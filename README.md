@@ -33,7 +33,13 @@ or a folder with its `exefs` and `romfs`.
   unzip it somewhere you can write to, run `skywardrecomp.exe` and choose your copy (and `prod.keys` for a `.nsp`/`.xci`)
   on the start screen.
 - **Scripts:** `skywardrecomp --prepare --game=<folder or .nsp/.xci/.nup/.dnsp/.dxci> --keys=<prod.keys>` sets it up without a window
+- **CPU baseline:** the recompiled game code targets AVX2 (x86-64-v3) by default; on an AVX-only CPU
+  (Sandy Bridge / 2011 or newer) build with `make GAME_ISA=v2`. Compatibility mode: the FP SIMD helpers
+  then fall back to separate multiply/add (no FMA), so fused floating-point results can differ by one
+  rounding from a v3 build; measured intro performance was unchanged.
   (`progress <0..1> <step>` lines on stdout), then `skywardrecomp --play` starts the game.
+- **Unpacked RomFS folder:** `skywardrecomp --play --romfs=<folder>` reads the game's `romfs/` folder in place (with the
+  game code already set up in the data folder), the same layout a folder setup uses.
 
 ## Demo
 
@@ -61,6 +67,15 @@ page.
 - **[Linkle of the Sky](https://gamebanana.com/mods/646616)** by Natalie_Inkwell: Linkle's model in place of Link's. The
   Mods page installs it in one click.
 
+### Mods with game code (experimental)
+
+A mod whose folder holds `exefs/main` (the game's own code, patched, as randomizers make) can be installed too. The Mods
+list marks it "Game code mod". Switching one on or off makes the game code build again once, as the start screen says,
+because the code is built on your PC from that file. Only one such mod can be on at a time, its `main` must be for the
+game version you have. It may carry a patched `main` and `sdk` and one module of its own (`subsdk8` and the like, placed in
+memory where the patched `main` expects it). A mod that replaces `rtld`, `subsdk0` or `subsdk1` is refused. Install it with
+**From Folder** on the Mods page.
+
 Two examples:
 
 | | |
@@ -84,33 +99,45 @@ Start here: [docs/SETUP.md](docs/SETUP.md) (requirements, game files, prod.keys,
 
 See [Saving and transferring data](docs/saves.md) for backups and emulator save transfers.
 
-## Arabic language packs
-
-Choose **General → Language → Arabic (language pack)** and restart after installing a compatible pack.
-It uses US English as the base. With no pack installed or with `LARECOMP_NO_MODS` set, the game falls back to English.
-The launcher and settings remain in English.
-
-Pack builders should place whole replacement files under `languages/ar/romfs/` in the data folder, using exact
-RomFS paths, including the required `US/Font/en_US/normal_00.brfnt`. Remove `languages/ar/ready` before updating
-and create this marker file last. These files take priority over ordinary mods.
-Use logical UTF-16 text with the original message tags and supply BRFNT fonts covering Arabic
-presentation forms, including separate lam and alef. Build replacements locally from the player's own files.
-Keep all game data out of this repository.
-
 ## Settings menu
 
 F1 opens it in the game; the start screen has the same pages, except Cheats. A greyed row says what it needs, for example "Needs Mouse combat". A **Restart** tag marks a setting that applies on the next launch. **Reset this page** at the bottom of Video, Audio, Controls and Cheats puts that page back to its defaults after a second press; window state (Fullscreen, monitor, aspect), key bindings and your stick and gyro calibration stay. **Cheats** turns on the optional cheats; each row says what it does.
 
-**NVIDIA DLSS / DLAA** (Video → upscaler) needs an NVIDIA RTX GPU and the Windows x64 or Linux x86_64 release
-(they ship NVIDIA's DLSS runtime next to the exe). It is greyed out on other GPUs and builds, and the row says why. **AMD FSR 3.1 / 4** works on any GPU; the Windows x64 release ships AMD's FSR DLLs next to the exe. On Linux x86_64 press **Install FSR 4** under it (start screen Settings or the in-game menu): it downloads a native build of FSR 4 (about 70 MB, checked against the release's SHA256SUMS) into your data folder, no restart needed.
+**NVIDIA DLSS / DLAA** (Video → upscaler) needs an NVIDIA RTX GPU and a Windows x64 or Linux x86_64 build. The DLSS runtime
+(`nvngx_dlss.dll`, `nvngx_dlssg.dll` on Windows; `libnvidia-ngx-dlss*.so.*` on Linux) is **not bundled**: download it from
+NVIDIA's DLSS SDK and put it beside the exe or in the data folder. It is greyed out on other GPUs and builds, and the row
+says why. **AMD FSR 3.1 / 4** works on any GPU; on Windows x64 put AMD's signed `amd_fidelityfx_loader_vk.dll` and
+`amd_fidelityfx_upscaler_vk.dll` beside the exe or in `<data folder>/fsr/`. On Linux x86_64 press **Install FSR 4** under
+it (start screen Settings or the in-game menu): it downloads a native build of FSR 4 (about 70 MB, checked against the
+release's SHA256SUMS) into your data folder, no restart needed.
+
+**Upgrading from 0.9.0:** nothing to download again. The first start looks for the DLSS and FSR files you already have and
+uses them: in the folder you updated, in the old SkywardRecomp folder next to the new one or in Downloads (Windows), and
+inside the 0.9.0 AppImage while it is still in the same folder, Downloads or Applications (Linux, DLSS). Files found outside
+the program's own folder are used only when they are exactly NVIDIA's and AMD's (SHA-256). FSR 4 installed on Linux stays
+installed.
 
 **It is on by default** where it can run: with the Upscaler left on its default (Reset this page puts it back), a card with 8 GB or more of video memory that runs DLSS (RTX) or FSR (any GPU with the runtime above) uses it, DLSS first; the FSR row is then FSR in its Native AA mode. Pick any other upscaler (or switch the engine off) and your choice stays. Cards with less memory, and integrated GPUs, keep the plain upscaler.
 
 ## Keyboard + mouse
 
-Controls tab → **Keyboard and mouse** → **Keyboard + Mouse preset** applies the preset and turns on Mouse camera, Mouse combat and Free camera look (the mouse camera needs Free camera). Mouse sensitivity appears under them; with Mouse combat on, so do slash deadzone, diagonal snap and the RMB shield bash toggle. **Keyboard map** shows the bound keys on a layout.
+Free camera look is **off by default** (nothing in game turns it on; a controller only turns the camera with L held). Controls tab → **Keyboard and mouse** → **Keyboard + Mouse preset** applies the preset and turns on Mouse camera, Mouse combat and Free camera look (the mouse camera needs Free camera). Mouse sensitivity appears under them; with Mouse combat on, so do slash deadzone, diagonal snap and the RMB shield bash toggle. **Keyboard map** shows the bound keys on a layout.
 
 ![PC control guide: keyboard and mouse layout](docs/media/controls-keyboard-mouse.jpg)
+
+### Wii Remote on a DolphinBar
+
+A Mayflash DolphinBar works in two of its modes (set it with Home + Up or Home + Left on the bar; the LEDs show the mode):
+
+- **Game Controller mode (Home + Up, LEDs 1-4):** the remote shows up as a gamepad. The d-pad, 1, 2, A, B, Minus, Plus and
+  Home are buttons, the nunchuk stick is the left stick and the IR pointer is the right stick, so pointing the remote
+  steers the camera. Z and C are the two triggers.
+- **Keyboard and Mouse Game mode (Home + Left, LEDs 1 and 4):** the IR pointer is the mouse (Mouse camera and Mouse combat
+  from the preset above), A and B are the mouse buttons and the nunchuk stick sends the arrow keys: bind them under
+  Controls -> Keyboard map.
+
+The bar sends no motion data in either mode, so Motion controls stay off with it. Its Wii Remote Emulator mode (Home + Right)
+is not supported.
 
 | Input | Action |
 |---|---|
@@ -123,7 +150,7 @@ Controls tab → **Keyboard and mouse** → **Keyboard + Mouse preset** applies 
 | C | raise shield and shield bash |
 | Mouse 4 (held) | aim the item, then left click uses it |
 | Shift / Space / E / F | sprint / jump / interact / item action |
-| Q | free camera toggle |
+| Q | L: target / hold; keeps the camera still while Free camera look is on |
 | R | equipment wheel |
 | T | adventurer's pouch |
 | Tab / M | inventory / map |
@@ -132,6 +159,25 @@ Controls tab → **Keyboard and mouse** → **Keyboard + Mouse preset** applies 
 | 2 | D-pad right (help) |
 | 3 | D-pad down (Fi, call Loftwing) |
 | 4 | D-pad left |
+
+## Local memory bridge (experimental)
+
+A port on this PC that tools such as an Archipelago client can use to read and write chosen parts of the game's memory. It is
+off by default, listens on `127.0.0.1` only and needs a token. Switch it on on the Randomizer page; see [docs/bridge.md](docs/bridge.md).
+
+## Randomizers (experimental)
+
+The **Randomizer** page (start screen and F1 menu) turns your game files into a randomized Skyward Sword HD in one press. SkywardRecomp has no randomizer of its own: it fetches sshd-rando (the SSHD randomizer, needs the 1.0.1 update), runs it on your own game files, installs the result and builds the game code for it. Nothing of your game is sent anywhere.
+
+1. Pick a **style** on the first page: Beginner, Classic, Adventure or Chaos (or one of your own, saved under Customize). A style is a complete set of settings, so a beginner never has to read a single option.
+2. Press **Create my game**. The first time it downloads the randomizer (about 100 MB) and prepares the game files it needs (3 GB; the music and the films are left out). Then it makes a world from the seed and settings, installs it, and has the game code built. After that a new game takes about a minute plus the build. Your normal game and its saves are never touched: a randomized game keeps its saves apart.
+3. **Your games** lists what you made: **Switch to this** installs it and builds its game code (only one randomized game is on at a time), **More** copies a share code for a friend, reuses its settings, opens its spoiler log, or deletes it.
+4. **Customize** has everything the generator offers, in plain groups: the basics, shuffled items, dungeons and keys, entrances, starting gear, difficulty, hints, shortcuts, look and sound, expert tricks, skipped places, and a search over all of them. Every setting has a **Random** choice. Starting gear and skipped places are lists you edit. **Undo changes** goes back to the style you started from; **Save as style** keeps your set on the first page; **Share** copies a code (paste it with **Paste their code** on another PC to play the same world), or reads a settings file from sshd-rando.
+5. **Advanced tools** has the randomizer program (update, folder), the Archipelago connection for playing with friends (the port, code and memory ranges are under **Show connection details**) and other ways to play.
+
+A seed (type one or leave it empty for a new one every time) is the text a game is made from: the same seed and settings give the same game. Codes from friends need the same randomizer version. A folder made by any other randomizer's own patcher still installs on the Mods page (**From Folder**). For the Archipelago world, turn on **Archipelago connection** under Advanced tools and give the client the details from **Show connection details**.
+
+Experimental. The game code builder lifts the patched `main`, `sdk` and the mod's own module (`subsdk8`); a seed made by the generator has been played. The module is not initialized the way the console's loader does it, and the Archipelago client still needs an adapter for the bridge.
 
 ## Texture packs (Vulkan, experimental)
 
@@ -188,10 +234,10 @@ SkywardRecomp stands on the work of these projects. Thank you.
 - **[Kenji-NX](https://git.ryujinx.app/projects/Kenji-NX)**: texture-pack filename scheme and XXH3-128 identity (`runtime/nvn/xxh3_128.c`). MIT.
 - **[Dear ImGui](https://github.com/ocornut/imgui)** by Omar Cornut. MIT.
 - **[SMAA](https://github.com/iryoku/smaa)** by Jorge Jimenez et al.
-- **[NVIDIA DLSS](https://github.com/NVIDIA/DLSS)**: the DLSS / DLAA upscaler; the Windows x64 and Linux x86_64
-  releases ship its runtime (`nvngx_dlss.dll`, `libnvidia-ngx-dlss.so`) under NVIDIA's license (`NVIDIA-DLSS-LICENSE.txt`).
+- **[NVIDIA DLSS](https://github.com/NVIDIA/DLSS)**: the DLSS / DLAA upscaler; its runtime (`nvngx_dlss.dll`,
+  `nvngx_dlssg.dll`, `libnvidia-ngx-dlss*.so.*`) is downloaded by the player, not bundled; it is under NVIDIA's license.
 - **[AMD FidelityFX SDK](https://github.com/GPUOpen-LibrariesAndSDKs/FidelityFX-SDK)**: the FSR 3.1 / 4 upscaler; the Windows x64
-  release ships AMD's signed `amd_fidelityfx_*_vk.dll` under AMD's license (`AMD-FidelityFX-LICENSE.md`). On Linux x86_64 the
+  build loads the player's signed `amd_fidelityfx_*_vk.dll` (downloaded separately, under AMD's license). On Linux x86_64 the
   start screen installs a native library built from that DLL with **[fsr4up-vk](https://github.com/auz466/fsr4up-vk)** by
   Austin (MIT; `tools/build_fsr_native.sh`, published on its own release by `.github/workflows/fsr-native.yml`).
 - **[RenHDrum](https://github.com/trzz1214/RenHDrum)** by Three-Dola: Switch HD Rumble for Pro Controller, DualSense and Xbox pads;
@@ -199,6 +245,10 @@ SkywardRecomp stands on the work of these projects. Thank you.
 - **[RenderDoc](https://renderdoc.org)** by Baldur Karlsson: used for GPU capture debugging.
 - **[libnx / switchbrew](https://github.com/switchbrew/libnx)**: Switch OS structures and service references.
 - **BIZ UDPGothic, Baloo 2, DejaVu** fonts: see `third_party/fonts/`.
+- **[dav1d](https://code.videolan.org/videolan/dav1d)**: the CPU AV1 video decoder (BSD-2-Clause), linked through FFmpeg for
+  the optional AV1 movie video setting.
+- **[SDL_GameControllerDB](https://github.com/mdqinc/SDL_GameControllerDB)**: the gamepad mappings for the Mayflash DolphinBar
+  (`runtime/dolphinbar_map.h`; zlib licence, Copyright (C) 1997-2025 Sam Lantinga).
 - **[Kenney's Cursor Pack](https://kenney.nl/assets/cursor-pack)** by Kenney. CC0: the in-app mouse cursor (`runtime/ui/assets/cursor.png`).
 
 Not affiliated with any of the above or with Nintendo.

@@ -120,7 +120,7 @@ jobs:
         run: |
           A="build/SkywardRecomp.app"
           bad=$(find "$A" -type d \( -name extracted -o -name 'generated*' -o -name exefs -o -name romfs \);
-                find "$A" -name '*.c' ! -path '*/zig/lib/*' ! -path '*/gamelib-src/gamelib_entry.c'; find "$A" -name 'skywardgame*')
+                find "$A" -name '*.c' ! -path '*/zig/lib/*' ! -path '*/gamelib-src/gamelib_entry.c' ! -path '*/gamelib-src/simd_ffi.c' ! -path '*/gamelib-src/excl_ffi.c'; find "$A" -name 'skywardgame*')
           [ -z "$bad" ] || { echo "::error::must not ship: $bad"; exit 1; }
           find "$A" -type f \( -perm +111 -o -name '*.dylib' -o -name '*.so' \) | while read -r f; do
             if nm "$f" 2>/dev/null | grep ' _\{0,1\}f_70' >/dev/null; then echo "::error::game code in $f"; exit 1; fi
@@ -193,25 +193,23 @@ jobs:
       - name: Compiler for the player's machine
         run: tools/fetch_zig.sh
       # (make dist: the exe holds no game code, no GPL codec libraries)
-      # NVIDIA DLSS / DLAA (x86-64 only: NVIDIA ships no ARM64 build): the pinned SDK, sha256-checked; make dist ships
-      # its runtime, nvngx_dlss.dll, next to the exe with NVIDIA's license (redistribution allowed by the owner's agreement)
+      # NVIDIA DLSS / DLAA (x86-64 only: NVIDIA ships no ARM64 build): the pinned SDK, sha256-checked, to compile the engine in;
+      # its runtime DLLs are not shipped in the zip (players download them)
       - name: NVIDIA DLSS SDK
         run: tools/fetch_ngx.sh build/ngx-sdk && echo "LARECOMP_NGX_SDK=$(cygpath -m build/ngx-sdk)" >> "$GITHUB_ENV"
-      # AMD FSR 3.1 / 4 (x64 only): the pinned FidelityFX SDK DLLs, sha256-checked, into build/; make dist ships them
-      - name: AMD FSR DLLs
-        run: tools/fetch_fsr.sh
       - name: Release zip
         run: make -j"$(nproc)" dist
       - name: No game files or generated C
         run: |
           D="build/dist/SkywardRecomp"
           bad=$(find "$D" -type d \( -name extracted -o -name 'generated*' -o -name exefs -o -name romfs \);
-                find "$D" -name '*.c' ! -path '*/zig/lib/*' ! -path '*/gamelib-src/gamelib_entry.c'; find "$D" -name 'skywardgame*')
+                find "$D" -name '*.c' ! -path '*/zig/lib/*' ! -path '*/gamelib-src/gamelib_entry.c' ! -path '*/gamelib-src/simd_ffi.c' ! -path '*/gamelib-src/excl_ffi.c'; find "$D" -name 'skywardgame*')
           [ -z "$bad" ] || { echo "::error::must not ship: $bad"; exit 1; }
           # (RecompLauncher's setup, next to the exe: README "How to play")
           [ -f "$D/recomplauncher.json" ] || { echo "::error::no recomplauncher.json in the zip"; exit 1; }
-          [ -f "$D/nvngx_dlss.dll" ] || { echo "::error::no nvngx_dlss.dll (DLSS) in the zip"; exit 1; }
-          [ -f "$D/amd_fidelityfx_upscaler_vk.dll" ] || { echo "::error::no amd_fidelityfx_upscaler_vk.dll (FSR) in the zip"; exit 1; }
+          for f in nvngx_dlss.dll nvngx_dlssg.dll amd_fidelityfx_loader_vk.dll amd_fidelityfx_upscaler_vk.dll; do
+            [ ! -e "$D/$f" ] || { echo "::error::$f must not be in the zip (the player downloads it)"; exit 1; }
+          done
           ls -la build/dist
       - uses: actions/upload-artifact@v4
         with:
@@ -270,10 +268,10 @@ jobs:
         run: |
           A=build/linux/${{ matrix.arch }}/AppDir
           bad=$(find "$A" -type d \( -name extracted -o -name 'generated*' -o -name exefs -o -name romfs \);
-                find "$A" -name '*.c' ! -path '*/zig/lib/*' ! -path '*/gamelib-src/gamelib_entry.c'; find "$A" -name 'skywardgame*')
+                find "$A" -name '*.c' ! -path '*/zig/lib/*' ! -path '*/gamelib-src/gamelib_entry.c' ! -path '*/gamelib-src/simd_ffi.c' ! -path '*/gamelib-src/excl_ffi.c'; find "$A" -name 'skywardgame*')
           [ -z "$bad" ] || { echo "::error::must not ship: $bad"; exit 1; }
-          [ "${{ matrix.arch }}" != x86_64 ] || ls "$A"/usr/bin/libnvidia-ngx-dlss.so.* >/dev/null ||
-            { echo "::error::no libnvidia-ngx-dlss.so (DLSS) in the AppImage"; exit 1; }
+          [ "${{ matrix.arch }}" != x86_64 ] || ! ls "$A"/usr/bin/libnvidia-ngx-dlss.so.* >/dev/null 2>&1 ||
+            { echo "::error::libnvidia-ngx-dlss.so must not be in the AppImage (the player downloads it)"; exit 1; }
           find "$A" -type f \( -perm /111 -o -name '*.so*' \) | while read -r f; do
             if readelf -Ws --wide "$f" 2>/dev/null | grep ' f_70' >/dev/null; then echo "::error::game code in $f"; exit 1; fi
           done

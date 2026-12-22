@@ -3,8 +3,9 @@
 // a build with LARECOMP_NGX_SDK compiles the engine in; without it only the stubs at the end are here. The DLSS
 // runtime (nvngx_dlss.dll; Linux libnvidia-ngx-dlss.so.<version>) and Frame Generation's (nvngx_dlssg.dll; Linux
 // libnvidia-ngx-dlssg.so.<version>) are looked for in LARECOMP_VK_DLSS_DIR, then the exe's folder and its ngx/ subfolder,
-// then the data folder (where a player puts files the game uses); the x86-64 releases ship them beside the exe. NGX's
+// then the data folder (where a player puts files the game uses); they are not bundled, the player downloads them. NGX's
 // core (_nvngx.dll; Linux libnvidia-ngx.so.1) comes with NVIDIA's driver and must never sit beside the game.
+#include "../../crash_detect.h"
 #include "dlss.h"
 #include "dlss_guard.h"
 
@@ -462,6 +463,7 @@ static void probe_ngx(const VkPhysicalDeviceProperties *props, const wchar_t *ap
     memset(&info, 0, sizeof info);
     info.PathListInfo.Path = g.wpaths;
     info.PathListInfo.Length = (unsigned)g.npaths;
+    crash_detect_step("starting NVIDIA DLSS");
     LOG("[temporal] dlss: starting NGX (a crash right after this line is NGX's init)\n");
     if (NVSDK_NGX_FAILED(NVSDK_NGX_VULKAN_Init_with_ProjectID(
             kProjectId, NVSDK_NGX_ENGINE_TYPE_CUSTOM, "1.0", appdata, g.inst, g.phys, g.dev, vkGetInstanceProcAddr,
@@ -513,6 +515,7 @@ static DlssWhy probe(void)
     if (!app_data_dir(appdata, 1024)) { g.why = DLSS_NO_RUNTIME; return g.why; }
     guard_enter();
     probe_ngx(&props, appdata);
+    crash_detect_step("");
     guard_leave();
     // (a forced run that got through every NGX call: the earlier crash was another NGX's, or was fixed)
     if (ngx_forced() && guard_dir()) dlss_guard_remove(guard_dir(), DLSS_GUARD_CRASHED);

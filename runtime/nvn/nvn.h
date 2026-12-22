@@ -93,6 +93,7 @@ typedef struct NvnWindow {
     uint64_t textures[8];  // guest NVNtexture*
     int num, active, interval, next;
     int crop[4];
+    uint64_t shown[8];  // per texture: the present that last showed it (render-thread item, or submission), 0: none
 } NvnWindow;
 
 typedef struct NvnSync {

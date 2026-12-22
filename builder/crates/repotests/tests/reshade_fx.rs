@@ -85,10 +85,12 @@ fn spirv_dir() -> String {
         .ok()
         .and_then(|v| v.split_whitespace().last().map(str::to_string))
         .unwrap_or_else(|| "clang++".into());
-    if let Some(path) = std::env::var_os("PATH")
-        .and_then(|p| std::env::split_paths(&p).map(|d| d.join(&cxx_name)).find(|c| c.is_file()))
-    {
-        if let Ok(real) = path.canonicalize() {
+    if let Some(path) = std::env::var_os("PATH").and_then(|p| {
+        std::env::split_paths(&p)
+            .flat_map(|d| [d.join(&cxx_name), d.join(format!("{cxx_name}.exe"))])
+            .find(|c| c.is_file())
+    }) {
+        if let Ok(real) = real(&path) {
             if let Some(prefix) = real.parent().and_then(|p| p.parent()) {
                 cands.push(s(&prefix.join("include/spirv/unified1")));
             }

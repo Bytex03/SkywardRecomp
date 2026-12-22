@@ -16,7 +16,12 @@ pub fn temp_dir(tag: &str) -> PathBuf {
     let dir = std::env::temp_dir().join(format!("skyward-extractor-it-{tag}-{}", std::process::id()));
     let _ = fs::remove_dir_all(&dir);
     fs::create_dir_all(&dir).unwrap();
-    dir
+    // (the extractor writes resolved paths: macOS' /var is /private/var, a Windows TEMP can hold a short name, RUNNER~1)
+    let full = dir.canonicalize().unwrap();
+    match full.to_str().and_then(|s| s.strip_prefix(r"\\?\")) {
+        Some(plain) if plain.as_bytes().get(1) == Some(&b':') => PathBuf::from(plain),
+        _ => full,
+    }
 }
 
 pub fn hex_sha256(bytes: &[u8]) -> String {

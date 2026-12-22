@@ -2012,9 +2012,8 @@ void *ui_metal_device(void) { return (__bridge void *)dev; }
 // the overlay then prints the card-wide number when the platform exposes it, and "-" otherwise.
 uint64_t renderer_vram_own(void) { return 0; }
 
-// runtime/autocal.c's inputs: the Metal backend does not drive the calibration (it has no game present count here), so
-// the first-run measurement simply never starts and the stored defaults are used.
-uint64_t renderer_present_count(void) { return 0; }
+// runtime/autocal.c's input: the Metal backend does not drive the calibration (nothing here calls autocal_frame), so the
+// first-run measurement never starts and the stored defaults are used.
 int renderer_display_hz(void) { return 0; }
 
 void backend_quit(void) {

@@ -28,3 +28,21 @@ CC_aarch64_apple_darwin=$CLANG AR_aarch64_apple_darwin=${CLANG%clang}ar MACOSX_D
 "$CLANG" -mmacosx-version-min=15.0 -std=gnu11 -Iruntime tools/test_compile_pool.c \
   "$WORK/rust/aarch64-apple-darwin/release/libskyward_runtime.a" -framework Security -framework CoreFoundation -liconv -lm -o "$WORK/test_compile_pool"
 echo "macos-check: ok the Rust runtime library links"
+# what the app's own objects still want must be in the Metal files, each defined once there: the real link is GitHub's
+NM=${CLANG%clang}nm; METAL=(runtime/nvn/*.m runtime/ui/menu.mm runtime/ui/launcher.mm)
+have=$("$NM" -g "${OBJS[@]}" "$WORK/rust/aarch64-apple-darwin/release/libskyward_runtime.a" 2>/dev/null | awk '$2 ~ /^[TDSBC]$/ {print $3}' | sort -u || true)  # (nm fails for the objects that need Metal)
+want=$("$NM" -gu "${OBJS[@]}" 2>/dev/null | awk '/^ *(U )?_[a-z]/ {print $NF}' | sort -u || true)
+bad=
+SYS=$(cat "$(dirname "$CLANG")"/../SDK/*/usr/lib/libSystem.B.tbd)  # (what the system itself has)
+for f in $(comm -23 <(echo "$want") <(echo "$have") | sed 's/^_//'); do
+  grep -qE "(^|[^A-Za-z0-9_])_$f([^A-Za-z0-9_]|$)" <<< "$SYS" && continue
+  case $f in _*|*[!A-Za-z0-9_]*) continue ;; esac
+  grep -qE "(^|[^A-Za-z0-9_])$f(\(|;| =)" "${METAL[@]}" && continue
+  grep -rqE "^[A-Za-z][A-Za-z0-9_ *]*[ *]$f\([^;]*\{" runtime && bad="$bad $f"
+done
+for m in runtime/nvn/*.m; do
+  dup=$(grep -oE '^[A-Za-z_][A-Za-z0-9_ *]*[ *][a-z_0-9]+\([^;]*\) *\{' "$m" | grep -v '^else' | sed -E 's/\(.*//; s/.*[ *]//' | sort | uniq -d || true)
+  [ -z "$dup" ] || bad="$bad $m:$dup(twice)"
+done
+[ -z "$bad" ] || { echo "macos-check: the macOS link would fail:$bad" >&2; exit 1; }
+echo "macos-check: ok no function of the app is missing or defined twice"

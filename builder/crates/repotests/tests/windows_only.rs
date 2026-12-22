@@ -206,9 +206,9 @@ fn windows_logs() {
         return eprintln!("SKIP no C compiler");
     }
     let source = read("runtime/platform/windows.c");
-    let logging = between(&source, "static char g_log_path[MAX_PATH]", "// The recompiled game code");
+    let logging = between(&source, "static char g_log_path[MAX_PATH]", "// The app itself is built for generic x86-64");
     let dir = Scratch::new("windows-logs");
-    let temporary = dir.0.canonicalize().unwrap();
+    let temporary = real(&dir.0).unwrap();
     let exe = compile_text(
         &dir,
         "logs.c",

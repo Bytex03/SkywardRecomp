@@ -10,7 +10,8 @@ use std::path::PathBuf;
 use std::process::Command;
 
 fn repo_root() -> PathBuf {
-    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../..").canonicalize().unwrap()
+    // (as cargo spells it: `canonicalize` on Windows gives a \\?\ path, which clang takes no `/` in)
+    PathBuf::from(env!("CARGO_MANIFEST_DIR")).ancestors().nth(3).unwrap().to_path_buf()
 }
 
 fn compiler() -> Option<String> {

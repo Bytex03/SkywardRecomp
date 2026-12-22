@@ -34,7 +34,7 @@ fn save_backup() {
     const SIZE: usize = 300_000;
     let plat = plat();
     let s = Scratch::new("savebackup");
-    let sdir = s.0.canonicalize().unwrap();
+    let sdir = real(&s.0).unwrap();
     let mut args = vec!["-std=gnu11", "-Iruntime", "runtime/save_backup.c", "runtime/paths.c", "runtime/save_emu.c"];
     let platform_c = format!("runtime/platform/{plat}.c");
     args.push(&platform_c);
@@ -474,7 +474,7 @@ fn data_move() {
     }
     let plat = plat();
     let s = Scratch::new("datamove");
-    let sdir = s.0.canonicalize().unwrap();
+    let sdir = real(&s.0).unwrap();
     let platform_c = format!("runtime/platform/{plat}.c");
     let flags = sdl_and_platform_flags();
     let mut args = vec!["-std=gnu11", "-Iruntime", "runtime/paths.c", platform_c.as_str(), "tools/test_data_move.c"];
@@ -524,7 +524,7 @@ fn data_move() {
     let go = |env: &BTreeMap<String, String>, a: &[&str]| run(env, a, false, &[]);
     let root_of = |env: &BTreeMap<String, String>| PathBuf::from(go(env, &["root"])["ROOT"].clone());
     let check_in = |env: &BTreeMap<String, String>, wherep: &Path, why: &str| {
-        assert_eq!(root_of(env), wherep.canonicalize().unwrap(), "{why}: data root");
+        assert_eq!(root_of(env), real(wherep).unwrap(), "{why}: data root");
         let got = snapshot(wherep);
         assert_eq!(got, want, "{why}: data in {} differs", wherep.display());
     };
@@ -602,7 +602,7 @@ fn data_move() {
     let r = go(&env, &["use", &p(&fresh)]);
     assert!(r["USE"].starts_with("ok"), "{r:?}");
     assert!(
-        root_of(&env) == fresh.canonicalize().unwrap_or(fresh.clone())
+        root_of(&env) == real(&fresh).unwrap_or(fresh.clone())
             && ours_left(&fresh).is_empty()
             && snapshot(&home) == want
     );
@@ -610,7 +610,7 @@ fn data_move() {
     assert!(t["HAS_DATA"] == "1" && t["REFUSE"].is_empty(), "{t:?}");
     let r = go(&env, &["move", &p(&home)]);
     assert!(r["MOVE"].starts_with("failed") && r["MOVE"].contains("already has"), "{r:?}"); // (never merged into other data)
-    assert!(root_of(&env) == fresh.canonicalize().unwrap_or(fresh.clone()) && snapshot(&home) == want);
+    assert!(root_of(&env) == real(&fresh).unwrap_or(fresh.clone()) && snapshot(&home) == want);
     let r = go(&env, &["use", &p(&home)]);
     assert!(r["USE"].starts_with("ok"), "{r:?}");
     check_in(&env, &home, "switched back");

@@ -13,6 +13,9 @@
 #include <windows.h>
 #else
 #include <sys/resource.h>
+#ifdef __APPLE__
+#include <sys/sysctl.h>
+#endif
 #endif
 
 uint64_t renderer_vram_own(void);  // device.c (Vulkan/VMA), 0 where the backend does not track it

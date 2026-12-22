@@ -89,7 +89,14 @@ pub fn file_hashes(root: &Path, token_from: &[u8]) -> std::collections::BTreeMap
         .into_iter()
         .filter(|(_, d)| !d)
         .map(|(rel, _)| {
-            let bytes = fs::read(root.join(&rel)).unwrap();
+            let mut bytes = fs::read(root.join(&rel)).unwrap();
+            if cfg!(windows) {
+                // (a path inside JSON there: C:\\folder\\base.nsp)
+                let escaped = String::from_utf8_lossy(token_from).replace('\\', r"\\");
+                bytes = replace_bytes(&bytes, format!(r"\\\\?\\{escaped}").as_bytes(), escaped.as_bytes());
+                bytes = replace_bytes(&bytes, format!(r"{escaped}\\").as_bytes(), b"@IN@/");
+                bytes = replace_bytes(&bytes, escaped.as_bytes(), b"@IN@");
+            }
             (rel, hex_sha256(&replace_bytes(&bytes, token_from, b"@IN@")))
         })
         .collect()

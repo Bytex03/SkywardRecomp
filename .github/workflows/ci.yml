@@ -54,22 +54,23 @@ jobs:
           path: build/.ccache
           key: ccache-linux-${{ github.sha }}
           restore-keys: ccache-linux-
+      # (the app links Rust code: before the build)
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
       - name: App builds
         run: make -j"$(nproc)" CCACHE=ccache build/skywardrecomp DEPS="/opt/sdl3"
       - name: ccache statistics
         if: always()
         run: ccache -s
-      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
       - name: Rust extractor (the start screen's extractor; the launcher test runs it)
         run: cargo build --release --locked --manifest-path builder/Cargo.toml -p skyward-extractor
       # every former tools/test_*.py: compile-and-run C checks, source rules, fixtures and the scheduler, in builder/crates/repotests
       - name: Repo tests (builder/crates/repotests)
         env:
           DEPS: /opt/sdl3
-        run: cargo test --locked --manifest-path builder/Cargo.toml -p skyward-repotests
+        run: cargo test --no-fail-fast --locked --manifest-path builder/Cargo.toml -p skyward-repotests
       - name: Documented build commands exist (known stale references in the docs)
         continue-on-error: true
-        run: cargo test --locked --manifest-path builder/Cargo.toml -p skyward-repotests --test text_checks -- --ignored docs_build
+        run: cargo test --no-fail-fast --locked --manifest-path builder/Cargo.toml -p skyward-repotests --test text_checks -- --ignored docs_build
       - name: Game-free C tests (translator, DSU, NVIDIA version, prompts, SS layouts, motion, sampler, audio)
         env:
           SDL3_CFLAGS: -I/opt/sdl3/include
@@ -133,7 +134,7 @@ jobs:
       - name: Clang for the shim and gamebuild tests
         run: command -v clang clang++ >/dev/null || { sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends clang g++; }
       - name: Rust builder unit tests
-        run: cargo test --workspace --exclude skyward-repotests --locked --manifest-path builder/Cargo.toml
+        run: cargo test --workspace --no-fail-fast --exclude skyward-repotests --locked --manifest-path builder/Cargo.toml
   # The AVX1 compatibility build (GAME_ISA=v2): the app builds and the repo tests (incl. game_isa, which
   # compiles the v2 platform object and the SIMD shim under x86-64-v2) run. The v3 build stays the default.
   linux-v2:
@@ -155,13 +156,14 @@ jobs:
           path: build/.ccache-v2
           key: ccache-linux-v2-${{ github.sha }}
           restore-keys: ccache-linux-v2-
+      # (the app links Rust code: before the build)
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
       - name: App builds with the AVX1 baseline
         run: make -j"$(nproc)" CCACHE=ccache GAME_ISA=v2 build/skywardrecomp DEPS="/opt/sdl3"
-      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
       - name: Repo tests (builder/crates/repotests), incl. game_isa
         env:
           DEPS: /opt/sdl3
-        run: cargo test --locked --manifest-path builder/Cargo.toml -p skyward-repotests --test game_isa --test settings --test source_rules
+        run: cargo test --no-fail-fast --locked --manifest-path builder/Cargo.toml -p skyward-repotests --test game_isa --test settings --test source_rules
 
   builder-check:
     if: github.event_name != 'workflow_dispatch' || inputs.only == 'all' || inputs.only == 'builder-check'
@@ -171,13 +173,15 @@ jobs:
       matrix:
         os: [windows-2022, macos-15]
     steps:
+      - name: LF line endings, as tools/setup_windows.ps1 sets for clones
+        run: git config --global core.autocrlf false
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
       - name: Builder workspace compile check
         run: cargo check --workspace --locked --manifest-path builder/Cargo.toml
       # the extractor's frozen-oracle corpus, launcher C-header check and mutation robustness, natively on each OS
       - name: Extractor tests
-        run: cargo test --locked --manifest-path builder/Cargo.toml -p skyward-extractor
+        run: cargo test --no-fail-fast --locked --manifest-path builder/Cargo.toml -p skyward-extractor
 
   macos:
     if: github.event_name != 'workflow_dispatch' || inputs.only == 'all' || inputs.only == 'macos'
@@ -192,7 +196,7 @@ jobs:
       - name: Rust extractor (skywardextract)
         run: cargo build --release --locked --manifest-path builder/Cargo.toml -p skyward-extractor
       - name: Repo tests (builder/crates/repotests)
-        run: PKG_CONFIG_PATH="$(brew --prefix ffmpeg)/lib/pkgconfig" cargo test --locked --manifest-path builder/Cargo.toml -p skyward-repotests -- build_cache compile_pool gamebuild_resume save movie_audio movie_frame_rate movie_texture_output settings prepare_windowless delete_guard game_find data_move save_backup dynres gpu_caps dlss_guard game_scene present_slots present_measure frameinterp framegen_sched hud_census actor_census docs_hooks stack window_crop pace fps_target perfstat boundaries slowframe pcache game_addresses sound_list sound_mix vulkan_sync_errors
+        run: PKG_CONFIG_PATH="$(brew --prefix ffmpeg)/lib/pkgconfig" cargo test --no-fail-fast --locked --manifest-path builder/Cargo.toml -p skyward-repotests -- build_cache compile_pool gamebuild_resume save movie_audio movie_frame_rate movie_texture_output settings prepare_windowless delete_guard game_find data_move save_backup dynres gpu_caps dlss_guard game_scene present_slots present_measure frameinterp framegen_sched hud_census actor_census docs_hooks stack window_crop pace fps_target perfstat boundaries slowframe pcache game_addresses sound_list sound_mix vulkan_sync_errors
       - name: SIMD rounding and host-state regression
         run: |
           clang -std=gnu11 -O1 -pthread tools/test_simd_rounding.c -o build/test-simd-rounding
@@ -276,7 +280,7 @@ jobs:
       - name: Rust extractor (the start screen's extractor; the launcher test runs it)
         run: cargo build --release --locked --manifest-path builder/Cargo.toml -p skyward-extractor
       - name: Windowless setup for RecompLauncher (--prepare, no game files)
-        run: cargo test --locked --manifest-path builder/Cargo.toml -p skyward-repotests -- prepare_windowless
+        run: cargo test --no-fail-fast --locked --manifest-path builder/Cargo.toml -p skyward-repotests -- prepare_windowless
   windows-tests:
     if: github.event_name != 'workflow_dispatch' || inputs.only == 'all' || inputs.only == 'windows-tests'
     runs-on: windows-2022
@@ -306,7 +310,7 @@ jobs:
       - name: Folder for the test programs (make creates it in the build job)
         run: mkdir -p build
       - name: Repo tests (builder/crates/repotests)
-        run: cargo test --locked --manifest-path builder/Cargo.toml -p skyward-repotests -- build_cache compile_pool windows_processes save settings_keys dlss_guard delete_guard game_find data_move save_backup fps_target perfstat boundaries slowframe vulkan_overlap pcache movie_audio movie_texture_output fence_sequence gmem_lowmem vulkan_validation vulkan_overlay reshade_fx windows_logs vulkan_sync_errors
+        run: cargo test --no-fail-fast --locked --manifest-path builder/Cargo.toml -p skyward-repotests -- build_cache compile_pool windows_processes save settings_keys dlss_guard delete_guard game_find data_move save_backup fps_target perfstat boundaries slowframe vulkan_overlap pcache movie_audio movie_texture_output fence_sequence gmem_lowmem vulkan_validation vulkan_overlay reshade_fx windows_logs vulkan_sync_errors
       - name: Game-free C tests (also the Windows-only NGX core lookup)
         run: tools/run_c_tests.sh
       - name: Kernel condition-variable regression

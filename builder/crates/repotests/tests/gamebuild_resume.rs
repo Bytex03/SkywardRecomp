@@ -192,7 +192,7 @@ fn gamebuild_resume() {
         return eprintln!("SKIP no C compiler");
     }
     let scratch = Scratch::new("gbresume");
-    let tmp = scratch.0.canonicalize().unwrap();
+    let tmp = real(&scratch.0).unwrap();
     let (resources, game) = (tmp.join("resources"), tmp.join("game"));
     for d in [resources.join("runtime/hle"), resources.join("tools"), resources.join("build"), game.join("exefs")] {
         fs::create_dir_all(d).unwrap();

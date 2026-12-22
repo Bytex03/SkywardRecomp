@@ -8,7 +8,17 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 
 /// The repo root (builder/crates/repotests -> three levels up).
 pub fn root() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..").canonicalize().expect("repo root")
+    real(&Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..")).expect("repo root")
+}
+
+/// `canonicalize` as the C programs under test write a path: Windows' answer starts with `\\?\`, which most of its
+/// own calls take only with backslashes, and which no player's path has.
+pub fn real(path: &Path) -> std::io::Result<PathBuf> {
+    let full = path.canonicalize()?;
+    Ok(match full.to_str().and_then(|s| s.strip_prefix(r"\\?\")) {
+        Some(plain) if plain.as_bytes().get(1) == Some(&b':') => PathBuf::from(plain),
+        _ => full,
+    })
 }
 
 /// Text of a repo file (lossy UTF-8, like Python's errors="replace").
@@ -93,13 +103,14 @@ impl Ran {
         self.code == Some(0)
     }
 }
+/// A program's text output: on Windows a C program ends its lines with \r\n.
+fn output_text(b: &[u8]) -> String {
+    String::from_utf8_lossy(b).replace("\r\n", "\n")
+}
+
 impl From<Output> for Ran {
     fn from(o: Output) -> Ran {
-        Ran {
-            code: o.status.code(),
-            stdout: String::from_utf8_lossy(&o.stdout).into_owned(),
-            stderr: String::from_utf8_lossy(&o.stderr).into_owned(),
-        }
+        Ran { code: o.status.code(), stdout: output_text(&o.stdout), stderr: output_text(&o.stderr) }
     }
 }
 
@@ -254,8 +265,8 @@ pub fn wait_with_timeout(mut child: std::process::Child, secs: u64) -> Ran {
         }
         std::thread::sleep(std::time::Duration::from_millis(2));
     };
-    let stdout = String::from_utf8_lossy(&t_out.join().unwrap()).into_owned();
-    let stderr = String::from_utf8_lossy(&t_err.join().unwrap()).into_owned();
+    let stdout = output_text(&t_out.join().unwrap());
+    let stderr = output_text(&t_err.join().unwrap());
     match status {
         Some(s) => Ran { code: s.code(), stdout, stderr },
         None => panic!("timed out after {secs} s\n{stderr}{stdout}"),

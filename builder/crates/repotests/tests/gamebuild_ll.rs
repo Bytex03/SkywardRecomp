@@ -287,7 +287,7 @@ fn gamebuild_ll() {
         return eprintln!("SKIP no C compiler");
     }
     let scratch = Scratch::new("gbll");
-    let tmp = scratch.0.canonicalize().unwrap();
+    let tmp = real(&scratch.0).unwrap();
     let gen = skywardgen_binary();
     let compiler = which(&cc()[0]);
     let (resources, game) = (tmp.join("resources"), tmp.join("game"));

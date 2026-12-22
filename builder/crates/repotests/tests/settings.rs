@@ -560,5 +560,6 @@ fn settings() {
     assert!(r.ok());
     count += 1;
     println!("{count} parser, locale, upscaler / resolution default and roundtrip cases passed (LF/CRLF, empty/nonempty seeds)");
-    assert!(count > 150, "{count} cases ran");
+    let least = if cfg!(target_os = "linux") { 190 } else { 145 }; // (the locale variables are read on Linux only)
+    assert!(count >= least, "{count} cases ran");
 }

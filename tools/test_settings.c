@@ -200,7 +200,8 @@ int main(int argc, char **argv) {
     }
     if (argc == 2 && !strcmp(argv[1], "resets")) {  // the menu's "Reset this page": the page's rows only
         settings_load();
-        g_settings.volume = 0.5f, g_settings.reverb = false, g_settings.vsync = true, g_settings.anisotropy = 4;
+        const bool vsync = g_settings.vsync;  // (the default: on on macOS, off elsewhere)
+        g_settings.volume = 0.5f, g_settings.reverb = false, g_settings.vsync = !vsync, g_settings.anisotropy = 4;
         g_settings.music_volume = 0.25f, g_settings.effects_volume = 1.5f, g_settings.battle_music = false;  // (#66, #67)
         g_settings.audio_output = AUDIO_OUT_71;  // (SKY-84)
         g_settings.lod_bias = -1.0f, g_settings.res_mode = 3, g_settings.res_auto = false, g_settings.fullscreen = true;
@@ -211,14 +212,14 @@ int main(int argc, char **argv) {
         settings_reset_cheats();
         assert(!g_settings.cheat_hearts && !g_settings.cheat_stamina && !g_settings.cheat_invincible);
         assert(g_settings.cheat_move_speed == 1.0f && g_settings.cheat_run_speed == 1.0f && g_settings.cheat_game_speed == 1.0f);
-        assert(g_settings.volume == 0.5f && g_settings.vsync && g_settings.mouse_sens == 2.0f);  // (cheats left the other pages alone)
+        assert(g_settings.volume == 0.5f && g_settings.vsync != vsync && g_settings.mouse_sens == 2.0f);  // (cheats left the other pages alone)
         settings_reset_audio();
         assert(g_settings.volume == 1.0f && g_settings.reverb && g_settings.movie_audio && !g_settings.movie_av1);
         assert(g_settings.music_volume == 1.0f && g_settings.effects_volume == 1.0f && g_settings.battle_music);
         assert(g_settings.audio_output == AUDIO_OUT_STEREO);
-        assert(g_settings.vsync && g_settings.anisotropy == 4);  // (audio left the video rows alone)
+        assert(g_settings.vsync != vsync && g_settings.anisotropy == 4);  // (audio left the video rows alone)
         settings_reset_video();
-        assert(!g_settings.vsync && g_settings.anisotropy == 16 && g_settings.lod_bias == 0.0f);
+        assert(g_settings.vsync == vsync && g_settings.anisotropy == 16 && g_settings.lod_bias == 0.0f);
         assert(g_settings.res_auto && g_settings.upscaler_auto);
         assert(g_settings.fullscreen);  // (the window's own state stays)
         assert(g_settings.mouse_combat && g_settings.mouse_sens == 2.0f);  // (video left the controls alone)

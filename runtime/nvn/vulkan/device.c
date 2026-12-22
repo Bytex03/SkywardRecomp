@@ -671,7 +671,7 @@ static void create_device(void) {
     b->shaderStorageImageReadWithoutFormat = h->shaderStorageImageReadWithoutFormat;
     b->shaderStorageImageWriteWithoutFormat = h->shaderStorageImageWriteWithoutFormat;
     b->depthBiasClamp = h->depthBiasClamp;
-    b->depthClamp = h->depthClamp;
+    g_vk.depth_clamp = b->depthClamp = h->depthClamp;
     b->largePoints = h->largePoints;
     b->wideLines = h->wideLines;
     b->imageCubeArray = h->imageCubeArray;

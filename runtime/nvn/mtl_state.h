@@ -20,7 +20,7 @@ typedef struct {
     uint64_t scissor[4];
     float blend[4], bias[3];
     uint32_t stencil[2];
-    uint32_t raster;  // cull | winding << 8 | fill << 16
+    uint32_t raster;  // cull | winding << 8 | fill << 16 | depth clamp << 24
 } MtlFixed;
 typedef struct {
     const void *pipeline, *depth_stencil;

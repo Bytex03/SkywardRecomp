@@ -98,6 +98,7 @@ static struct {
     uint8_t blend[8][8];
     uint32_t channel_mask;
     uint8_t color_state[4], ds[8], ms[0x18], poly[4];
+    bool depth_clamp;
     float poly_offset[3];  // factor, units, clamp (nvnCommandBufferSetPolygonOffsetClamp)
     uint32_t attrib[16];
     int nattrib;
@@ -3497,10 +3498,11 @@ static void draw(CmdRec *r, bool indexed) {
     // rasterizer
     uint8_t cull = st.poly[0];
     bool ccw = (st.poly[1] == 1) != vkey.flip_y, lines = st.poly[2] == 1;
-    const uint32_t raster = cull | (uint32_t)ccw << 8 | (uint32_t)lines << 16;
+    const uint32_t raster = cull | (uint32_t)ccw << 8 | (uint32_t)lines << 16 | (uint32_t)st.depth_clamp << 24;
     if (enc_field(MTL_K_RASTER, raster, raster)) {
         [enc setCullMode:cull == 1 ? MTLCullModeFront : cull == 2 ? MTLCullModeBack : MTLCullModeNone];
         [enc setFrontFacingWinding:ccw ? MTLWindingCounterClockwise : MTLWindingClockwise];
+        [enc setDepthClipMode:st.depth_clamp ? MTLDepthClipModeClamp : MTLDepthClipModeClip];
         [enc setTriangleFillMode:lines ? MTLTriangleFillModeLines : MTLTriangleFillModeFill];
     }
     {   // polygon offset (decals on floors: without it they z-fight). Enables: bit 2 = fill (NVN PolygonOffsetEnable)
@@ -4181,6 +4183,7 @@ static void exec_list(uint64_t handle, int depth) {
             }
             break;
         }
+        case CMD_SET_DEPTH_CLAMP: st.depth_clamp = (uint8_t)r->x[0] != 0; break;
         case CMD_SET_POLYGON_OFFSET: memcpy(st.poly_offset, r->f, sizeof st.poly_offset); break;
         case CMD_SET_PRIMITIVE_RESTART: st.prim_restart = r->x[0] != 0; st.restart_index = (uint32_t)r->x[1]; break;
         case CMD_SET_COPY_STRIDES: st.copy_row_stride = r->x[0]; st.copy_image_stride = r->x[1]; break;

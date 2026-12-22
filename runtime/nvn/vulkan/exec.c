@@ -1068,6 +1068,7 @@ static struct {
     uint32_t channel_mask;
     uint8_t color_state[4], ds[8], ms[0x18], poly[4];
     float poly_offset[3];
+    bool depth_clamp;
     uint32_t attrib[16];
     int nattrib;
     uint32_t stream[16][2];
@@ -1385,6 +1386,15 @@ const char *renderer_stats(void) {
     }
     stat_draws = stat_skipped = stat_passes = stat_dispatches = stat_flushes = stat_wait_ns = 0;
     return stats_text;
+}
+
+// ShaderVariant.poly_fill / PipeKey.poly_fill. The game clamps depth where it draws shapes at the very end of the depth
+// range (nvnCommandBufferSetDepthClamp with a range of 1..1 or 0..0): clipped instead, parts past the far or near plane
+// were missing. LARECOMP_NO_DEPTH_CLAMP=1: clipped, as before.
+static uint8_t poly_bits(void) {
+    static int no = -1;
+    if (no < 0) no = getenv("LARECOMP_NO_DEPTH_CLAMP") != NULL;
+    return (uint8_t)((st.poly[2] != 1) | (st.depth_clamp && g_vk.depth_clamp && !no) << 1);
 }
 
 static void st_defaults(void) {
@@ -3092,7 +3102,8 @@ static void pipe_ci_fill(PipeCI *c, const PipeKey *k) {
                                                      .topology = topo_class_base(k->topo_class)};
     c->vs = (VkPipelineViewportStateCreateInfo){.sType = VK_STRUCTURE_TYPE_PIPELINE_VIEWPORT_STATE_CREATE_INFO, .viewportCount = 1, .scissorCount = 1};
     c->rs = (VkPipelineRasterizationStateCreateInfo){.sType = VK_STRUCTURE_TYPE_PIPELINE_RASTERIZATION_STATE_CREATE_INFO,
-                                                     .polygonMode = k->poly_fill ? VK_POLYGON_MODE_FILL : VK_POLYGON_MODE_LINE, .lineWidth = 1};
+                                                     .polygonMode = k->poly_fill & 1 ? VK_POLYGON_MODE_FILL : VK_POLYGON_MODE_LINE, .lineWidth = 1,
+                                                     .depthClampEnable = (k->poly_fill & 2) != 0};
     c->ms = (VkPipelineMultisampleStateCreateInfo){.sType = VK_STRUCTURE_TYPE_PIPELINE_MULTISAMPLE_STATE_CREATE_INFO,
                                                    .rasterizationSamples = (VkSampleCountFlagBits)k->samples, .alphaToCoverageEnable = k->a2c};
     c->ds = (VkPipelineDepthStencilStateCreateInfo){.sType = VK_STRUCTURE_TYPE_PIPELINE_DEPTH_STENCIL_STATE_CREATE_INFO};
@@ -6275,7 +6286,7 @@ static void rec_from_state(ShaderRec *r, uint32_t mode) {
     r->a2c = st.ms[0xC] != 0;
     r->logic_op = st.color_state[1];
     r->topo = shader_topo_class(mode);
-    r->poly_fill = st.poly[2] != 1;
+    r->poly_fill = poly_bits();
 }
 
 // LARECOMP_PREP_CHECK=1 (diagnostics): a pipeline the game builds although its shaders were prepared - logs the
@@ -6513,7 +6524,7 @@ static void draw_(CmdRec *r, bool indexed) {
     uint32_t rt_fmt[8] = {0};
     for (int i = 0; i < st.rt.ncolor && i < 8; i++) rt_fmt[i] = st.rt.color[i] ? st.rt.color[i]->format : 0;
     const PipeIn in = {st.attrib, st.nattrib, (const uint32_t (*)[2])st.stream, st.nstream, rt_fmt, st.channel_mask,
-                       st.color_state[0], st.color_state[1], (const uint8_t (*)[8])st.blend, st.ms[0xC] != 0, cls, st.poly[2] != 1};
+                       st.color_state[0], st.color_state[1], (const uint8_t (*)[8])st.blend, st.ms[0xC] != 0, cls, poly_bits()};
     bool memo_on = key_memo_on();
     if (memo_on && !pr->pmemo) pr->pmemo = calloc(1, sizeof *pr->pmemo);
     struct PipeMemo *pm = memo_on ? pr->pmemo : NULL;
@@ -8576,6 +8587,7 @@ static void exec_list(uint64_t handle, int depth) {
             }
             break;
         }
+        case CMD_SET_DEPTH_CLAMP: st.depth_clamp = (uint8_t)r->x[0] != 0; break;
         case CMD_SET_POLYGON_OFFSET: memcpy(st.poly_offset, r->f, sizeof st.poly_offset); break;
         case CMD_SET_PRIMITIVE_RESTART: st.prim_restart = r->x[0] != 0; st.restart_index = (uint32_t)r->x[1]; break;
         case CMD_SET_COPY_STRIDES: st.copy_row_stride = r->x[0]; st.copy_image_stride = r->x[1]; break;

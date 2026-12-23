@@ -83,7 +83,9 @@ the `source = "frametime" / "framecount" / "random"` uniforms rewritten every fr
 "skyward_palette"` gives the game's own distance blur / softness ranges for the current area and time of day
 (`dLightEnv_c::currentSpf`, `GA(SS_LIGHT_ENV_CUR_SPF)`; x, y: softness distance and transition, z, w: blur distance and
 transition) and `"skyward_palette_flags"` whether they are valid and whether the palette turns the effects off; effects
-can test `SKYWARD_GAME_PALETTE`. A preset that samples DEPTH
+can test `SKYWARD_GAME_PALETTE`. `source = "skyward_target"` reads 1 in x while the player holds a Z target (the
+attention manager, reached through `GA(SS_ATTENTION_OWNER_PTR)`); effects can test `SKYWARD_GAME_TARGET`.
+A preset that samples DEPTH
 (DRME and most Henriko presets do) starts grading when a world draw gives the frame its camera depth, not on menus.
 The chosen preset and the switch's on/off state are kept in `reshade/selected.txt` and `reshade/enabled.txt` and
 restored at the next start, so the player's post-processing setting survives closing and reopening the app.

@@ -9,13 +9,14 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
-const SS_NAMES: [&str; 96] = [
+const SS_NAMES: [&str; 97] = [
     "FRAME_CTRL_INTERVAL_SITE",
     "FRAME_TIMESTEP",
     "G3D_CULL_ASPECT_SITE",
     "ACTOR_CULL_ASPECT_SITE",
     "SS_INVINCIBLE_SITE",
     "SS_LIGHT_ENV_CUR_SPF",
+    "SS_ATTENTION_OWNER_PTR",
     "SS_MOVE_SPEED_SITE",
     "SS_RUN_SPEED_SITE",
     "SS_BEETLE_TIME_SITE",
@@ -286,8 +287,9 @@ fn game_addresses() {
         ]
         .into_iter()
         .collect();
-        // SS_LIGHT_ENV_CUR_SPF is verified on 1.0.0 and deliberately 0 (source off) on 1.0.1 until mapped there.
-        let zero_in_101: BTreeSet<&str> = ["SS_LIGHT_ENV_CUR_SPF"].into_iter().collect();
+        // Verified on 1.0.0 and deliberately 0 (their ReShade source off) on 1.0.1 until mapped there.
+        let zero_in_101: BTreeSet<&str> =
+            ["SS_LIGHT_ENV_CUR_SPF", "SS_ATTENTION_OWNER_PTR"].into_iter().collect();
         assert!(
             patch.iter().chain(&runtime).all(|(n, v)| *v != 0
                 || (key == "v1_0_0" && later_only.contains(n.as_str()))

@@ -198,7 +198,8 @@ struct Resource {
 };
 
 // A uniform ReShade supplies itself; the block's memory stays mapped so each frame replaces the value.
-enum class SourceKind { frametime, framecount, random, pingpong, key, skyward_palette, skyward_palette_flags, unsupported };
+enum class SourceKind { frametime, framecount, random, pingpong, key, skyward_palette, skyward_palette_flags, skyward_target,
+                        unsupported };
 struct SourceUniform {
     uint32_t offset = 0;
     bool is_float = false;
@@ -396,6 +397,7 @@ bool make_uniforms(Program& p, const FxEffect& effect, const FxPresetSection* va
                                       : kind == "key" ? SourceKind::key
                                       : kind == "skyward_palette" ? SourceKind::skyward_palette
                                       : kind == "skyward_palette_flags" ? SourceKind::skyward_palette_flags
+                                      : kind == "skyward_target" ? SourceKind::skyward_target
                                       : SourceKind::unsupported;
         if (s.kind == SourceKind::unsupported) {
             error = "Unsupported ReShade source \"" + kind + "\" for " + u.name;
@@ -1040,6 +1042,43 @@ static GamePalette read_game_palette() {
     return g;
 }
 
+// Skyward Sword HD's Z-targeting (source = "skyward_target": x = 1 while an actor is targeted with Z, y z w = 0).
+// The game's attention manager (zeldaret/ss toBeSorted/attention.h AttentionManager) lives inside one large object, at
+// +0xE7A0; the game keeps that object's pointer in a global, GA(SS_ATTENTION_OWNER_PTR), set when it is created and
+// cleared when it is destroyed. HD layout (64-bit; from that object's create): 6 AttentionGroups of 0x2D8 bytes from
+// +0x1E8 (2 pools of 0x168: refs[8] of 0x18, infos[8] of 0x14 at +0xC0, count at +0x160; which pool at +0x2D0), then
+// mTargeted at +0x12F8, a counter at +0x1300, mCurrentTargetInfoIdx at +0x1304 and mState at +0x1308; the targeted
+// actor is mGroups[1].otherPool.mInfos[idx]. Anything implausible (or no address for this game version) reads as "not
+// targeting". LARECOMP_RESHADE_GAME_TARGET=0 turns the read off.
+template <class T> static T guest_at(uint64_t a) {
+    T v;
+    std::memcpy(&v, reinterpret_cast<const void*>(static_cast<uintptr_t>(a)), sizeof v);
+    return v;
+}
+static bool read_game_target() {
+    static const bool on = [] { const char* e = getenv("LARECOMP_RESHADE_GAME_TARGET"); return !e || atoi(e) != 0; }();
+    const uint64_t at = g_ga ? GA(SS_ATTENTION_OWNER_PTR) : 0;
+    if (!on || !at) return false;
+    const uint64_t owner = guest_at<uint64_t>(at);
+    bool targeting = false;
+    if (owner >= 0x7000000000ull && owner < 0x7320000000ull && !(owner & 7)) {  // (rt.h GUEST_LO, GUEST_HI)
+        const uint64_t am = owner + 0xE7A0, group = am + 0x1E8 + 0x2D8;
+        const uint8_t targeted = guest_at<uint8_t>(am + 0x12F8);
+        const int32_t idx = guest_at<int32_t>(am + 0x1304);
+        const uint32_t which = guest_at<uint32_t>(group + 0x2D0);
+        if (targeted == 1 && idx >= 0 && idx < 8 && which <= 1) {
+            const uint64_t pool = group + (which ^ 1) * 0x168;
+            targeting = idx < guest_at<int32_t>(pool + 0x160) && guest_at<uint8_t>(pool + 0xC0 + idx * 0x14 + 1) != 0xFF;
+        }
+    }
+    static bool last = false;
+    if (targeting != last) {
+        last = targeting;
+        fprintf(stderr, "[vk] ReShade: Z-target %s\n", targeting ? "on" : "off");
+    }
+    return targeting;
+}
+
 // The values ReShade fills in (source = "frametime" / "framecount" / "random") change every frame, so the blocks
 // stay mapped and are rewritten here before the passes are recorded.
 void update_sources(Program& p) {
@@ -1103,6 +1142,19 @@ void update_sources(Program& p) {
                         const int32_t i = static_cast<int32_t>(std::lround(vals[c]));
                         std::memcpy(bytes + source.offset + 4 * c, &i, 4);
                     }
+                }
+                break;
+            }
+            case SourceKind::skyward_target: {
+                static uint64_t read_frame = ~0ull;
+                static bool targeting;
+                if (read_frame != frame) { read_frame = frame; targeting = read_game_target(); }
+                for (uint32_t c = 0; c < source.count && c < 4; ++c) {  // (x: targeting; y z w: 0)
+                    const bool v = c == 0 && targeting;
+                    const float f = v ? 1.0f : 0.0f;
+                    const int32_t i = v ? 1 : 0;
+                    std::memcpy(bytes + source.offset + 4 * c, source.is_float ? static_cast<const void*>(&f)
+                                                                               : static_cast<const void*>(&i), 4);
                 }
                 break;
             }

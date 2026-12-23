@@ -41,3 +41,6 @@ GA_ADDR(AR_BUTTON_MANAGER,            0x700183ac48)
 
 // SS_LIGHT_ENV_CUR_SPF: see runtime_v1_0_0.h; not mapped to this build yet, 0 turns ReShade's skyward_palette off.
 GA_ADDR(SS_LIGHT_ENV_CUR_SPF,             0x0)
+
+// SS_ATTENTION_OWNER_PTR: see runtime_v1_0_0.h; not mapped to this build yet, 0 turns ReShade's skyward_target off.
+GA_ADDR(SS_ATTENTION_OWNER_PTR,           0x0)

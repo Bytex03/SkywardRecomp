@@ -45,3 +45,9 @@ GA_ADDR(AR_BUTTON_MANAGER,            0x700183ac48)
 // runtime/nvn/vulkan/reshade/fx_runtime.cpp). Not mapped to 1.0.1 yet (no copy of that build to check it on): 0 there
 // turns the source off.
 GA_ADDR(SS_LIGHT_ENV_CUR_SPF,             0x70018346b8)
+
+// SS 1.0.0: the global (main bss) with the pointer to the large object that holds the attention manager at +0xE7A0:
+// written by that object's constructor (main+0xe0e020, vtable main+0x1678d18), cleared by its destructor (main+0xe21048).
+// ReShade's skyward_target source (runtime/nvn/vulkan/reshade/fx_runtime.cpp). Not mapped to 1.0.1 yet (no copy of that
+// build to check it on): 0 there turns the source off.
+GA_ADDR(SS_ATTENTION_OWNER_PTR,           0x7002bf9da8)

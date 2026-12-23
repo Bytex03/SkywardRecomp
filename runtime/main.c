@@ -177,6 +177,13 @@ static void boot(const char *root) {
         ui_window_init();
         backend_guest_heap_prepare();
     }
+#elif defined(_WIN32)
+    if (plat_under_wine()) {  // (the same, for the write watch over a userptr heap: see there)
+        extern void ui_window_init(void);
+        extern void backend_guest_heap_prepare(void);
+        ui_window_init();
+        backend_guest_heap_prepare();
+    }
 #endif
     char why[512];
     if (!game_version_select(root, why, sizeof why)) FATAL("%s\n", why);  // (the address table: game_addresses.h)

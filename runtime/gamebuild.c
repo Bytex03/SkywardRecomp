@@ -1078,6 +1078,7 @@ bool gamebuild_run(const char *game_dir, const GameBuildOpts *o, char *why, size
             char opt[1200];
             add(&a, t.cc);
             add(&a, "lld-link");
+            add(&a, "-filealign:4096");  // (sections on page boundaries: see below)
             snprintf(opt, sizeof opt, "@%s" SEP "link.rsp", t.zig_rt);
             add(&a, opt);
             snprintf(opt, sizeof opt, "-LIBPATH:%s", t.zig_rt);
@@ -1096,6 +1097,9 @@ bool gamebuild_run(const char *game_dir, const GameBuildOpts *o, char *why, size
             add(&a, at);
 #ifdef _WIN32
             add(&a, t.implib);
+            // Wine maps a section from the file only when it starts on a page; else it copies the whole DLL (285 MB)
+            // into memory, while Windows and Linux read just the pages the game runs.
+            if (!t.zig) add(&a, "-Wl,--file-alignment=4096");
 #endif
         }
         PlatProc p = f ? spawn(a.v, log) : 0;

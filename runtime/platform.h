@@ -28,8 +28,13 @@ bool plat_reset_guest(uint64_t lo, uint64_t hi);
 // reset for the range. Returns the count (max: maybe more), or -1 where there is no tracking (macOS, older Linux).
 // Page size: *page.
 int plat_written_pages(uint64_t addr, uint64_t size, uint64_t *pages, int max, uint64_t *page);
-#ifdef __linux__
+#if defined(__linux__) || defined(_WIN32)
 void plat_write_tracking_off(const char *why);  // tracking off from now on (unless LARECOMP_WRITE_TRACKING=1)
+#endif
+#ifdef _WIN32
+bool plat_under_wine(void);  // Wine / Proton: a Linux kernel and Linux GPU drivers under the Windows build
+#endif
+#ifdef __linux__
 // Tracking of [lo, hi) by mprotect + SIGSEGV instead (memory the kernel's can't watch: the heap as driver memory);
 // LARECOMP_SOFT_WRITE_TRACKING=0: off
 void plat_soft_write_tracking(uint64_t lo, uint64_t hi);

@@ -4633,6 +4633,13 @@ void backend_guest_heap_prepare(void) {
     if (!g_vk.host_import || getenv("LARECOMP_VK_NO_GMEM") || g_vk.props.vendorID == 0x10DE) return;
     gmem_userptr = true;
     plat_write_tracking_off(gc_lazy ? "the guest heap is imported in userptr chunks" : "the guest heap is a userptr import");
+#elif defined(_WIN32)
+    // Wine: the same userptr imports over the Linux drivers, and its write watch changes page protections under them.
+    // With tracking on every vkQueueSubmit waited 50-70 ms (RX 9060 XT, Wine 11.23: 19 fps in Skyloft, 190 without the
+    // import). Real Windows drivers lock imported pages, so it stays on there.
+    if (!plat_under_wine() || !g_vk.host_import || getenv("LARECOMP_VK_NO_GMEM") || g_vk.props.vendorID == 0x10DE) return;
+    gmem_userptr = true;
+    plat_write_tracking_off("Wine: the guest heap is a userptr import");
 #endif
 }
 

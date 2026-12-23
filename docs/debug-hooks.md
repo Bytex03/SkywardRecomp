@@ -239,7 +239,7 @@ The per-GPU default switches are explained, with the GPUs they were tested on, i
 | `LARECOMP_THREAD_QOS` | 0 | macOS: don't raise game threads' QoS class. |
 
 To compare two builds, copy `build/` (exe plus game library) to `build_a/` and `build_b/` and run
-`python tools/perf_sweep.py ab build_a/skywardrecomp.exe build_b/skywardrecomp.exe [rooms] [rounds]`. It runs one
+`skytools perf-sweep ab build_a/skywardrecomp.exe build_b/skywardrecomp.exe [rooms] [rounds]`. It runs one
 warm-up of each (thrown away), then A,B,A,B on the first rooms of `build/sweep_targets.json` with a fresh save each run,
 and `build/sweep/ab.txt` gets the median of the per-run minimum fps per room. A room that was still compiling shaders
 in a run is left out of that run. Run a build against a copy of itself first: that spread is the noise floor, and a

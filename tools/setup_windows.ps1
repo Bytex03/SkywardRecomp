@@ -1,6 +1,6 @@
 # One-time setup of a Windows machine for building LARecomp (see docs/BUILD-windows.md).
-# Installs MSYS2 (clang, lld, make, SDL3, FFmpeg, Vulkan loader/headers, shaderc) and Python 3.12, then creates
-# the randomizer's own venv. Safe to re-run. (The repo's own tools are Rust: cargo.)
+# Installs MSYS2 (clang, lld, make, SDL3, FFmpeg, Vulkan loader/headers, shaderc).
+# Safe to re-run. The repo's own tools are Rust (cargo): nothing else to install.
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 
@@ -20,17 +20,6 @@ $pkgs = 'make', 'mingw-w64-ucrt-x86_64-clang', 'mingw-w64-ucrt-x86_64-lld', 'min
         'mingw-w64-ucrt-x86_64-meson', 'mingw-w64-ucrt-x86_64-ninja',  # (make deps-windows: dav1d's AV1 decoder)
         'mingw-w64-ucrt-x86_64-libarchive'  # (7z/rar mod unpacking, runtime/mods/arch_safe.c)
 & $bash -lc "pacman -S --needed --noconfirm $($pkgs -join ' ')"
-
-# Python for the randomizer's seed generator only (a third-party program): the python.org build
-$py = "$env:LOCALAPPDATA\Programs\Python\Python312\python.exe"
-if (-not (Test-Path $py)) {
-    winget install --id Python.Python.3.12 -e --scope user --accept-source-agreements --accept-package-agreements --silent
-}
-
-# Randomizer (LAS-Randomizer's own venv, used by the Randomizer tab's seed generator)
-$las = "$root\third_party\LAS-Randomizer"
-if (-not (Test-Path "$las\venv\Scripts\python.exe")) { & $py -m venv "$las\venv" }
-& "$las\venv\Scripts\python.exe" -m pip install -q -r "$las\requirements.txt"
 
 # LF line endings in this clone (the bash tools break with CRLF; Git for Windows defaults to autocrlf=true)
 git -C $root config core.autocrlf false

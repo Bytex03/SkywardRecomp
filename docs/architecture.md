@@ -9,15 +9,15 @@ fit together. File names are on the current development branch.
    screen (`runtime/ui/launcher.mm`) checks the game version by the main program's build ID (v1.0.0 and
    v1.0.1 are supported — the tables in `runtime/game_addresses/versions.h`) and keeps the files in the
    data folder. Nothing from the game ships with the app.
-2. **Recompiling.** `tools/gen.py` (with `lifter.py`, `passes.py`, `simd_c.py`) turns the AArch64 code of
+2. **Recompiling.** `skywardgen` (`builder/crates/`, Rust) turns the AArch64 code of
    `exefs/main` and `exefs/sdk` into C, one C function per game function. Indirect calls go through a lookup table
    from guest address to function (`runtime/dispatch.c`). FP and SIMD instructions become C helpers
    (`runtime/simd.h`, `simd_fp.h`) that match the Switch CPU's results, fused multiply-add included.
-3. **Code patches.** While generating, `patches.py` changes or hooks specific instructions. Every patch checks
+3. **Code patches.** While generating, `builder/crates/sem/src/patches.rs` changes or hooks specific instructions. Every patch checks
    the original instruction word first, so a wrong address or version fails the build instead of patching the wrong
    thing. A hook site calls `rt_hook()` (`runtime/hle/hooks.c`), so what a hook does can change without rebuilding
    the game code.
-4. **Building on the player's machine.** In a release, the start screen runs the frozen generator and a bundled
+4. **Building on the player's machine.** In a release, the start screen runs the generator and a bundled
    compiler (zig) to build the game code library from the player's files (`runtime/gamebuild.c`). The pieces are
    cached, so an update only rebuilds what changed. In a source checkout, `make gen` and `make` do the same.
 5. **Loading.** `runtime/loader.c` loads the game code library (`runtime/gamelib.c`) and binds its imports, host
@@ -115,5 +115,5 @@ font scaling are not allowed, and `builder/crates/repotests/tests/text_checks2.r
 ## Debugging
 
 Most debug and test switches are environment variables: see [debug-hooks.md](debug-hooks.md). The log is
-`skywardrecomp.log` in the data folder. A crash names the guest address (`main+0x...`), which `tools/sym.py` maps to
+`skywardrecomp.log` in the data folder. A crash names the guest address (`main+0x...`), which `skywardgen sym` maps to
 the game's code.

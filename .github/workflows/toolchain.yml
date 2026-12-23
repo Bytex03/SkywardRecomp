@@ -149,8 +149,7 @@ jobs:
           case "$ASSET" in
             *.zip)
               if command -v unzip >/dev/null 2>&1; then unzip -q "work/upstream-dl/${ASSET}" -d work/upstream
-              elif command -v python >/dev/null 2>&1; then python -m zipfile -e "work/upstream-dl/${ASSET}" work/upstream
-              else python3 -m zipfile -e "work/upstream-dl/${ASSET}" work/upstream; fi ;;
+              else 7z x -y -owork/upstream "work/upstream-dl/${ASSET}" >/dev/null; fi ;;
             *) tar -xJf "work/upstream-dl/${ASSET}" -C work/upstream ;;
           esac
           SRC=$(find "$PWD/work/upstream" -mindepth 1 -maxdepth 1 -type d | head -n 1)

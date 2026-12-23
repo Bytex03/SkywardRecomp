@@ -673,7 +673,7 @@ static const char *const WRONG_VERSION = "Wrong version of the game";
 static std::string check_copied_files(const std::string &root) {
     if (!file_exists(root + "/exefs/main")) return "No game files yet";
     if (!game_version_of(root.c_str())) return WRONG_VERSION;
-    if (!file_exists(root + "/romfs/region_common")) {
+    if (!game_is_romfs_dir((root + "/romfs").c_str())) {  // (the same marker the file search uses: issue #30)
         if (file_exists(root + "/romfs.bin")) {  // the extracted image (a .nsp setup): served whole (fs.c)
             struct stat st;
             if (stat((root + "/romfs.bin").c_str(), &st) == 0) {

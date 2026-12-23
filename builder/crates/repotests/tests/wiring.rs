@@ -93,6 +93,41 @@ fn prepare_windowless() {
     assert!(!data.join("extracted").exists(), "a failed setup left game files");
 }
 
+/// Game files copied as folders (exefs + romfs, or a .nup) count as set up: Skyward Sword's RomFS has no region_common
+/// folder, its sound bank marks it (issue #30: the start screen found such a game, copied and built it, then refused it).
+/// Stand-ins only: a header with 1.0.0's build ID and empty files. Skips without the app.
+#[test]
+fn prepare_accepts_a_romfs_without_region_common() {
+    let app = root().join("build").join(format!("skywardrecomp{}", exe_suffix()));
+    if !app.exists() {
+        return eprintln!("SKIP {} is not built (make build/skywardrecomp)", app.display());
+    }
+    let dir = Scratch::new("prepare-romfs");
+    let data = dir.path("data");
+    let game = data.join("extracted");
+    let mut main = vec![0u8; 0x60];
+    main[..4].copy_from_slice(b"NSO0");
+    let id = "D824D4B1BBD45D03668380D6D041BA4CA00A64FF"; // (recomplauncher.json: nup_build_id)
+    for (i, byte) in main[0x40..0x54].iter_mut().enumerate() {
+        *byte = u8::from_str_radix(&id[2 * i..2 * i + 2], 16).unwrap();
+    }
+    fs::create_dir_all(game.join("exefs")).unwrap();
+    fs::write(game.join("exefs/main"), &main).unwrap();
+    fs::create_dir_all(game.join("romfs/Sound")).unwrap();
+    for i in 0..1000 {
+        fs::write(game.join(format!("romfs/f{i}")), b"").unwrap(); // (more than any version's file count)
+    }
+    // neither marker: not a RomFS, so nothing is set up
+    let (rc, out) = prepare(&app, &data, &[]);
+    assert!(rc == Some(2) && out.contains("No game files set up yet"), "{rc:?} {out}");
+    // the sound bank: the files are there, so it goes on to build the game code (which the stand-in can't give)
+    fs::write(game.join("romfs/Sound/WZSound.brsar"), b"").unwrap();
+    let (rc, out) = prepare(&app, &data, &[]);
+    assert_eq!(rc, Some(1), "{out}");
+    assert!(!out.contains("Game files incomplete"), "{out}");
+    assert!(out.contains("Game code not built") || out.contains("The game code didn't build"), "{out}");
+}
+
 // ------------------------------------------------------------------------------------------------ builder CI wiring
 
 /// Builder CI wiring: the Rust builder's tests (the cargo workspace, which includes this crate) actually run in CI;

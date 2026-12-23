@@ -35,8 +35,7 @@ Download from **[Releases](https://github.com/Ramasanjaya22/SkywardRecomp/releas
 
 On the start screen, choose your copy of *Skyward Sword HD*, **1.0.0 base game** (`01002DA013484000`, `v0`):
 
-- an `.nsp` or `.xci` with your Switch's `prod.keys`, or
-- a `.nup`, `.dnsp` or `.dxci` (no keys needed), or
+- an `.nsp`, `.xci`, `.nup`, `.dnsp` or `.dxci`, or
 - a folder with its `exefs` and `romfs`.
 
 The first setup builds the game code and takes a few minutes. You need a GPU with Vulkan 1.3 (Metal on macOS).
@@ -45,7 +44,7 @@ The first setup builds the game code and takes a few minutes. You need a GPU wit
   ([`recomplauncher.json`](recomplauncher.json)).
 - **AVX1 CPU** (no AVX2, such as Sandy / Ivy Bridge): choose **Settings > Game > CPU baseline > AVX1** *before* setting
   the game up.
-- **Without a window:** `skywardrecomp --prepare --game=<copy> --keys=<prod.keys>`, then `skywardrecomp --play`.
+- **Without a window:** `skywardrecomp --prepare --game=<copy>`, then `skywardrecomp --play`.
 
 Full guide: [docs/SETUP.md](docs/SETUP.md). Saves and transfers: [docs/saves.md](docs/saves.md).
 

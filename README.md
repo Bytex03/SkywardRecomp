@@ -95,6 +95,7 @@ Details: [docs/mods.md](docs/mods.md).
 
 - Code in this repository: MIT, see [LICENSE](LICENSE) and [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 - The license does not cover Nintendo's game or trademarks.
+- The start screen background is fan artwork, not official Nintendo art (since v0.9.1). The characters in it belong to Nintendo.
 - Do not open issues or PRs containing game files, keys, extracted data or instructions for obtaining them.
 
 ## Credits

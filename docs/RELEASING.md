@@ -27,10 +27,10 @@ AppImages, checks the packages, and publishes them on a GitHub release with a `S
 |---|---|
 | `check` | tag == `LARECOMP_VERSION` at the commit (else it fails with the two values); the commit is on `main`; an existing tag points at this commit; the Makefile still has `-fno-sanitize=undefined` |
 | `tests` | `builder/crates/repotests/tests/ctests.rs`, `builder/crates/repotests/tests/gamebuild_resume.rs`, `builder/crates/repotests/tests/native_tests.rs`, `builder/crates/repotests/tests/native_tests.rs`, `builder/crates/extractor/tests/` (the 1.0.1 update merge) in the CI container |
-| `windows` | the same tests under MSYS2 (real junctions), `make dist`, no-game-code scan, package smoke check |
-| `windows-arm64` | native `windows-11-arm`: `make ARCH=aarch64 dist`, `skytools arm64-pe-audit` on the app, helpers and the whole package, smoke check (a failure here warns and the release still publishes without its zip) |
+| `windows` | the same tests under MSYS2 (real junctions), `make dist`, no-game-code scan, package smoke check, then 0.9.0's own updater over 0.9.0's package (`tools/test_update_from_090.sh`) |
+| `windows-arm64` | native `windows-11-arm`: `make ARCH=aarch64 dist`, `skytools arm64-pe-audit` on the app, helpers and the whole package, smoke check (also required to publish) |
 | `linux` (x86_64 + aarch64) | `make appimage`, no-game-code scan, package smoke check on the unpacked AppImage |
-| `macos` | GitHub-hosted `macos-15`: `make deps`, `make dmg`, no-game-code scan (a failure here warns and the release publishes without its .dmg) |
+| `macos` | GitHub-hosted `macos-15`: `make deps`, `make dmg`, no-game-code scan (also required to publish) |
 | `publish` | only when all of the above passed: `SHA256SUMS`, generated notes, `gh release create` |
 
 The package smoke check is `tools/smoke_package.sh`: the shipped generator starts, and the shipped `zig` compiles the
@@ -38,7 +38,7 @@ shipped `gamelib-src/` with the Makefile's `GENFLAGS` and leaves no `__ubsan_han
 files and no GPU. A run with the game files stays on the
 maintainer's machine; CI cannot have the files.
 
-If any job fails, nothing is published.
+If any job fails, nothing is published. The release notes are `docs/release-notes/<tag>.md` when it exists, else the merged pull requests.
 
 ## Re-run, dry run, other starts
 

@@ -14,7 +14,8 @@ fail() { echo "smoke: $*" >&2; exit 1; }
 
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
 ZIG_DIR="$PKG/zig"
-if [ ! -e "$ZIG_DIR/zig$X" ] && [ -f "$PKG/zig.7z" ]; then
+# (zig.7z first, as the app: after an update from 0.9.0 that version's zig/ folder is still there)
+if [ -f "$PKG/zig.7z" ]; then
     mkdir -p "$T/zigx"
     if command -v bsdtar >/dev/null 2>&1; then
         bsdtar -xf "$PKG/zig.7z" -C "$T/zigx"

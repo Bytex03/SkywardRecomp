@@ -115,9 +115,10 @@ are checked against fixed checksums and go into your data folder, under their ma
 You can also put `nvngx_dlss*.dll` / `libnvidia-ngx-dlss*.so.*` beside the exe or in the data folder yourself, and
 `amd_fidelityfx_loader_vk.dll` + `amd_fidelityfx_upscaler_vk.dll` beside the exe or in `<data folder>/fsr/`.
 
-**Upgrading from 0.9.0:** nothing to download again. The first start looks for the DLSS and FSR files you already have and
-uses them: in the folder you updated, in the old SkywardRecomp folder next to the new one or in Downloads (Windows), and
-inside the 0.9.0 AppImage while it is still in the same folder, Downloads or Applications (Linux, DLSS). Files found outside
+**Upgrading from 0.9.0:** the first start looks for the DLSS and FSR files you already have and uses them: in the folder you
+updated, in the old SkywardRecomp folder next to the new one or in Downloads (Windows), and inside the 0.9.0 AppImage if it
+is still in the same folder, Downloads or Applications (Linux, DLSS). The in-app update replaces the AppImage, so after it
+on Linux press **Install DLSS / DLAA** once. Files found outside
 the program's own folder are used only when they are exactly NVIDIA's and AMD's (SHA-256). FSR 4 installed on Linux stays
 installed.
 

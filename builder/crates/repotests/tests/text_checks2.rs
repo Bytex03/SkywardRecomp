@@ -361,3 +361,13 @@ fn vendor_runtime_pins() {
     }
     assert_eq!(n, 9, "fsr_install.h lost a pinned file");
 }
+
+/// The 0.9.0 updater copies a release over the old folder, so that version's zig/ is still there: the package's own
+/// compiler archive has to win over it.
+#[test]
+fn bundled_zig_archive_beats_leftover_folder() {
+    let src = read("runtime/gamebuild.c");
+    let archive = src.find("rt_resource(\"zig.7z\"").expect("gamebuild.c no longer looks for zig.7z");
+    let folder = src.find("rt_resource(\"zig\" SEP \"zig\"").expect("gamebuild.c no longer looks for zig/");
+    assert!(archive < folder, "a zig/ folder left by an older version would be used instead of the package's zig.7z");
+}

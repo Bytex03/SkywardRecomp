@@ -189,13 +189,15 @@ static bool find_tools(Tools *t) {
         return false;
     e = getenv("LARECOMP_CC");
     if (e && *e) snprintf(t->cc, sizeof t->cc, "%s", e);
-    else if (rt_resource("zig" SEP "zig" PLAT_EXE_SUFFIX, NULL, t->cc, sizeof t->cc)) t->zig = true;
     else if (rt_resource("zig.7z", NULL, t->zig_archive, sizeof t->zig_archive)) {
         // (do not unpack yet: only a build that actually falls back to zig needs the compiler; a pinned clang toolchain
         // or a dev clang replaces it before then)
         t->zig = true;
         snprintf(t->cc, sizeof t->cc, "%s", t->zig_archive);
     }
+    // (after the archive: the 0.9.0 updater copies a new version over the old folder, whose zig/ lacks headers this
+    // version's game code includes - "'stdlib.h' file not found", no game code at all)
+    else if (rt_resource("zig" SEP "zig" PLAT_EXE_SUFFIX, NULL, t->cc, sizeof t->cc)) t->zig = true;
     // A source checkout ships no zig: use the clang it was built with (MSYS2 UCRT64 on Windows), so a dev build's
     // start screen can build the game code without LARECOMP_CC.
 #ifdef _WIN32

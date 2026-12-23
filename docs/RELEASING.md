@@ -26,7 +26,7 @@ AppImages, checks the packages, and publishes them on a GitHub release with a `S
 | Job | What |
 |---|---|
 | `check` | tag == `LARECOMP_VERSION` at the commit (else it fails with the two values); the commit is on `main`; an existing tag points at this commit; the Makefile still has `-fno-sanitize=undefined` |
-| `tests` | `builder/crates/repotests/tests/ctests.rs`, `builder/crates/repotests/tests/gamebuild_resume.rs`, `builder/crates/repotests/tests/native_tests.rs`, `builder/crates/repotests/tests/native_tests.rs`, `builder/crates/extractor/tests/` (the 1.0.1 update merge; in a venv with `cryptography`) in the CI container |
+| `tests` | `builder/crates/repotests/tests/ctests.rs`, `builder/crates/repotests/tests/gamebuild_resume.rs`, `builder/crates/repotests/tests/native_tests.rs`, `builder/crates/repotests/tests/native_tests.rs`, `builder/crates/extractor/tests/` (the 1.0.1 update merge) in the CI container |
 | `windows` | the same tests under MSYS2 (real junctions), `make dist`, no-game-code scan, package smoke check |
 | `windows-arm64` | native `windows-11-arm`: `make ARCH=aarch64 dist`, `skytools arm64-pe-audit` on the app, helpers and the whole package, smoke check (a failure here warns and the release still publishes without its zip) |
 | `linux` (x86_64 + aarch64) | `make appimage`, no-game-code scan, package smoke check on the unpacked AppImage |
@@ -50,8 +50,14 @@ If any job fails, nothing is published.
   are prereleases too. Delete the test release and tag afterwards.
 - **A release made by hand** on GitHub (tag = `LARECOMP_VERSION`): the workflow attaches the files and appends its notes
   below yours. One that already has a Windows zip is left alone.
-- **macOS** `.dmg`: not here (needs the self-hosted VM). `release.yml` (manual dispatch) builds all four platforms into a
-  *draft*; publish it by hand.
+
+## Before publishing: players on older versions
+
+The update button of an installed version is code you can no longer change. Before a tag goes out:
+
+- **No newer-looking release with its own `SHA256SUMS`.** v0.9.0 takes the first `SHA256SUMS` in the releases list, whatever release it belongs to. Delete `ci-test-*` releases (and their tags) before you tag, and after publishing check that the new release is first in `https://api.github.com/repos/Ramasanjaya22/SkywardRecomp/releases`.
+- **Windows updates copy the new zip over the old folder** (v0.9.0: `robocopy /E`): files a version no longer ships stay. Test an update over the previous release's folder, not only a fresh unzip (0.9.0's `zig/` was once used instead of the new `zig.7z`: no game code).
+- Publishing is what offers the update: every release tagged `v*` is shown to older versions at once, prereleases too. `ci-test-*` and `test-*` tags are never offered.
 
 ## Rules
 

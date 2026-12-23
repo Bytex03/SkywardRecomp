@@ -15,8 +15,7 @@
 #     no release (tag: ci-test-<anything>).
 #   - a release published by hand on GitHub: the files are added to it, its own notes stay on top
 # A real release (not test-* / ci-test-*) must be built from a commit on main. Tags test-* / ci-test-* make a prerelease
-# (ci-test-*: may differ from LARECOMP_VERSION, a dry run of this file). release.yml keeps its own macOS job on the
-# maintainer's Tart VM, by hand.
+# (ci-test-*: may differ from LARECOMP_VERSION, a dry run of this file).
 name: Release (auto)
 on:
   release:
@@ -64,7 +63,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
-          # a release that already has its files (made by a tag-push run, or a draft of release.yml, then published) is left alone;
+          # a release that already has its files (made by a tag-push run, or by hand and then published) is left alone;
           # read live, since a run queued behind the tag-push run of the same tag must see that one's files
           if [ "$EVENT" = release ] && gh release view "$TAG" --json assets -q '.assets[].name' | grep -q -e '-windows\.zip$'; then
             echo "skip=true" >> "$GITHUB_OUTPUT"; echo "$TAG already has a Windows zip"; exit 0
@@ -215,8 +214,7 @@ jobs:
     with:
       ref: ${{ needs.check.outputs.sha }}
 
-  # Each arch on a runner of its own arch: tools/linux/appimage.sh then builds everything natively in one container
-  # (as release.yml; there the macOS .dmg joins them by hand).
+  # Each arch on a runner of its own arch: tools/linux/appimage.sh then builds everything natively in one container.
   linux:
     needs: [check, tests]
     if: needs.check.outputs.skip != 'true'
@@ -276,8 +274,7 @@ jobs:
           if-no-files-found: error
           compression-level: 0
 
-  # The macOS .dmg, on a GitHub-hosted Apple Silicon runner (release.yml's copy runs it on the maintainer's Tart VM
-  # by hand; this one keeps the auto release complete). Its deps come from tools/build_deps_macos.sh: LGPL FFmpeg.
+  # The macOS .dmg, on a GitHub-hosted Apple Silicon runner. Its deps come from tools/build_deps_macos.sh: LGPL FFmpeg.
   macos:
     needs: [check, tests]
     if: needs.check.outputs.skip != 'true'

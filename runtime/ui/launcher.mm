@@ -212,8 +212,7 @@ static void *update_thread(void *) {
         UpdateAsset a;
         if (!asset_name.empty() && update_find_asset(body, asset_name, &a) && update_asset_url_ok(a.url))
             asset_url = a.url, asset_size = a.size;
-        UpdateAsset s;
-        if (update_find_asset(body, "SHA256SUMS", &s) && update_asset_url_ok(s.url)) sums_url = s.url;
+        sums_url = update_release_sums_url(body, best);
         if (asset_url.empty())  // (test: LARECOMP_UPDATE_TAGS names no assets; this supplies the download url)
             if (const char *au = getenv("LARECOMP_UPDATE_ASSET_URL"); au && update_asset_url_ok(au)) asset_url = au;
     }

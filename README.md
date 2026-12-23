@@ -103,13 +103,17 @@ See [Saving and transferring data](docs/saves.md) for backups and emulator save 
 
 F1 opens it in the game; the start screen has the same pages, except Cheats. A greyed row says what it needs, for example "Needs Mouse combat". A **Restart** tag marks a setting that applies on the next launch. **Reset this page** at the bottom of Video, Audio, Controls and Cheats puts that page back to its defaults after a second press; window state (Fullscreen, monitor, aspect), key bindings and your stick and gyro calibration stay. **Cheats** turns on the optional cheats; each row says what it does.
 
-**NVIDIA DLSS / DLAA** (Video → upscaler) needs an NVIDIA RTX GPU and a Windows x64 or Linux x86_64 build. The DLSS runtime
-(`nvngx_dlss.dll`, `nvngx_dlssg.dll` on Windows; `libnvidia-ngx-dlss*.so.*` on Linux) is **not bundled**: download it from
-NVIDIA's DLSS SDK and put it beside the exe or in the data folder. It is greyed out on other GPUs and builds, and the row
-says why. **AMD FSR 3.1 / 4** works on any GPU; on Windows x64 put AMD's signed `amd_fidelityfx_loader_vk.dll` and
-`amd_fidelityfx_upscaler_vk.dll` beside the exe or in `<data folder>/fsr/`. On Linux x86_64 press **Install FSR 4** under
-it (start screen Settings or the in-game menu): it downloads a native build of FSR 4 (about 70 MB, checked against the
-release's SHA256SUMS) into your data folder, no restart needed.
+**NVIDIA DLSS / DLAA** and **AMD FSR 3.1 / 4** (Video → upscaler) are **not bundled**. Press **Install** under the switch
+(start screen Settings or the in-game menu, x86-64 Windows and Linux): the files come from NVIDIA's and AMD's own GitHub,
+are checked against fixed checksums and go into your data folder, under their makers' licenses.
+
+- **DLSS / DLAA** needs an NVIDIA RTX GPU. **Install DLSS / DLAA** (about 65 MB, also Frame Generation) shows on an NVIDIA
+  card without the files; restart afterwards. On other GPUs the switch is greyed out and no install is offered.
+- **FSR 3.1 / 4** works on any GPU. On Windows **Install FSR 3.1 / 4** (about 35 MB) gets AMD's signed DLLs; on Linux
+  x86_64 **Install FSR 4** gets a native build of FSR 4 (about 70 MB, checked against the release's SHA256SUMS). No restart.
+
+You can also put `nvngx_dlss*.dll` / `libnvidia-ngx-dlss*.so.*` beside the exe or in the data folder yourself, and
+`amd_fidelityfx_loader_vk.dll` + `amd_fidelityfx_upscaler_vk.dll` beside the exe or in `<data folder>/fsr/`.
 
 **Upgrading from 0.9.0:** nothing to download again. The first start looks for the DLSS and FSR files you already have and
 uses them: in the folder you updated, in the old SkywardRecomp folder next to the new one or in Downloads (Windows), and

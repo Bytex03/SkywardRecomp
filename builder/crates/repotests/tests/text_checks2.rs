@@ -91,7 +91,9 @@ fn fsr_native_packaging() {
     assert!(fsr_c.contains("\"%s/fsr\"") && m["FSR_NATIVE_DIR"] == "fsr", "fsr.c does not probe <data folder>/fsr/");
     assert!(fsr_c.contains("amd_fidelityfx_upscaler_vk.so"), "fsr.c does not load the native library name");
     assert!(
-        install_mm.contains("FSR_NATIVE_DIR") && install_mm.contains("FSR_NATIVE_FILE"),
+        header.contains("VENDOR_FSR ? FSR_NATIVE_DIR")
+            && install_mm.contains("vendor_dir")
+            && install_mm.contains("FSR_NATIVE_FILE"),
         "the installer does not use the shared names"
     );
     assert!(
@@ -340,4 +342,22 @@ fn ui_palette() {
         }
     }
     assert!(problems.is_empty(), "{}\n\n{} problem(s)", problems.join("\n"), problems.len());
+}
+
+/// The launcher's "Install" rows download the same vendor files, by the same hashes, as the developer scripts.
+#[test]
+fn vendor_runtime_pins() {
+    let header = read("runtime/ui/fsr_install.h");
+    let scripts = read("tools/fetch_fsr.sh") + &read("tools/fetch_ngx.sh");
+    let row = Regex::new(r"(?m)^(?:windows |linux )?(\S+) ([0-9a-f]{64}) \S+\s*$").unwrap();
+    let pins: BTreeMap<&str, &str> =
+        row.captures_iter(&scripts).map(|c| (c.get(1).unwrap().as_str(), c.get(2).unwrap().as_str())).collect();
+    let used = Regex::new(r#"/" "([^"]+)",\s*"[^"]+", "([0-9a-f]{64})""#).unwrap();
+    let mut n = 0;
+    for c in used.captures_iter(&header) {
+        let (file, sha) = (&c[1], &c[2]);
+        assert_eq!(pins.get(file).copied(), Some(sha), "fsr_install.h and the fetch script differ on {file}");
+        n += 1;
+    }
+    assert_eq!(n, 9, "fsr_install.h lost a pinned file");
 }

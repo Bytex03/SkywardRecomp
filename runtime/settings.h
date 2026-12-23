@@ -140,11 +140,11 @@ typedef struct {
     float cheat_move_speed;    // walk speed, 1.0x..2.0x (code patch)
     float cheat_run_speed;     // sprint speed, 1.0x..2.0x (code patch)
     float cheat_game_speed;    // game speed, 1.0x..2.0x (frame timestep)
-    int screen_filter;        // 0 Off, 1 Grayscale, 2 Vivid, 3 4K Mod (runtime/nvn/screen_filter.h)
+    int screen_filter;        // 0 Off, 1 Grayscale, 2 Vivid (runtime/nvn/screen_filter.h)
 } Settings;
 
 
-enum { N_SCREEN_FILTERS = 4 };
+enum { N_SCREEN_FILTERS = 3 };
 extern const char *const g_screen_filters[N_SCREEN_FILTERS];  // (the menu's names)
 
 extern Settings g_settings;

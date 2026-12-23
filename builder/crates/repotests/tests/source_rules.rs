@@ -395,7 +395,7 @@ fn settings_keys() {
         ),
         ("prompts", vec!["auto", "nintendo", "xbox", "playstation"]),
         ("letters", vec!["off", "explored", "map"]),
-        ("k_screen_filter_keys", vec!["off", "grayscale", "vivid", "civer"]),
+        ("k_screen_filter_keys", vec!["off", "grayscale", "vivid"]),
         ("framegen", vec!["off", "auto"]),
         ("k_latency_keys", vec!["off", "anti_lag", "reflex"]),
     ];

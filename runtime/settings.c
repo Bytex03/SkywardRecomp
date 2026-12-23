@@ -26,9 +26,9 @@ static const char *settings_file(void) {
     return e && *e ? e : "skywardrecomp.ini";
 }
 
-const char *const g_screen_filters[N_SCREEN_FILTERS] = {"Off", "Grayscale", "Vivid", "4K Mod (Civer)"};
+const char *const g_screen_filters[N_SCREEN_FILTERS] = {"Off", "Grayscale", "Vivid"};
 // Saved value names/positions frozen in builder/crates/repotests/tests/source_rules.rs: append only.
-static const char *const k_screen_filter_keys[N_SCREEN_FILTERS] = {"off", "grayscale", "vivid", "civer"};  // (else: off)
+static const char *const k_screen_filter_keys[N_SCREEN_FILTERS] = {"off", "grayscale", "vivid"};  // (else: off)
 // Saved value names/positions frozen in builder/crates/repotests/tests/source_rules.rs: append only.
 static const char *const k_latency_keys[] = {"off", "anti_lag", "reflex"};  // (LATENCY_OFF, LATENCY_ANTI_LAG, LATENCY_REFLEX)
 

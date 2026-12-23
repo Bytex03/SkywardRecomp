@@ -241,11 +241,11 @@ fn settings() {
         assert!(saved.contains(&format!("fps = {saved_as}\n")), "{lines:?}: {saved}");
         count += 1;
     }
-    // Screen filter: each key round-trips (Civer = 3); none, a removed key or an unknown one is Off
+    // Screen filter: each key round-trips (Vivid = 2); none, a removed key or an unknown one is Off
     for (lines, index, saved_as) in [
         (vec!["screen_filter = grayscale"], "1", "grayscale"),
         (vec!["screen_filter = vivid"], "2", "vivid"),
-        (vec!["screen_filter = civer"], "3", "civer"),
+        (vec!["screen_filter = civer"], "0", "off"), // (the removed "4K Mod" filter)
         (vec!["screen_filter = gameboy"], "0", "off"),
         (vec![], "0", "off"),
         (vec!["screen_filter = neon"], "0", "off"),

@@ -141,8 +141,8 @@ extern "C" const char *larecomp_version(void) { return LARECOMP_VERSION; }
 
 #include "update_tags.h"  // tag_rank, tag_label
 #include "update_install.h"  // update_asset_name, update_find_asset, update_asset_url_ok
-#if defined(__linux__) && defined(__x86_64__)
-extern "C" void fsr_install_poll(void);  // fsr_install.mm: settles a finished FSR 4 install; LARECOMP_FSR_INSTALL=1 starts one
+#if (defined(__linux__) || defined(_WIN32)) && defined(__x86_64__) && !defined(__ANDROID__)
+extern "C" void fsr_install_poll(void);  // fsr_install.mm: settles a finished FSR install; LARECOMP_FSR_INSTALL=1 starts one
 #endif
 
 static std::string g_update_tag;  // a newer release's tag (g_update_lock)
@@ -3967,7 +3967,7 @@ extern "C" void launcher_run(const char *root) {
 #endif
             if (input_cursor_hidden()) io.ConfigFlags |= ImGuiConfigFlags_NoMouseCursorChange;
             else io.ConfigFlags &= ~ImGuiConfigFlags_NoMouseCursorChange;
-#if defined(__linux__) && defined(__x86_64__)
+#if (defined(__linux__) || defined(_WIN32)) && defined(__x86_64__) && !defined(__ANDROID__)
             fsr_install_poll();
 #endif
             ImGui_ImplSDL3_NewFrame();

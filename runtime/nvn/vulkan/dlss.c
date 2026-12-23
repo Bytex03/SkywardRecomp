@@ -182,6 +182,15 @@ static int runtime_dirs(RtDir dirs[4])
     return nd;
 }
 
+bool dlss_runtime_found(void)
+{
+    RtDir dirs[4];
+    const int n = runtime_dirs(dirs);
+    for (int i = 0; i < n; i++)
+        if (runtime_present(&dirs[i], dlss_runtime_name())) return true;
+    return false;
+}
+
 static bool switch_off(void)
 {
     const char *e = getenv("LARECOMP_VK_DLSS");
@@ -705,6 +714,7 @@ DlssWhy dlss_why(void) { static bool logged; if (!logged) { logged = true; LOG("
 bool dlss_available(void) { return false; }
 DlssgWhy dlssg_why(void) { static bool logged; if (!logged) { logged = true; LOG("[temporal] dlss-g: unavailable: %s\n", dlssg_why_text(DLSSG_NO_SDK)); } return DLSSG_NO_SDK; }
 bool dlssg_available(void) { return false; }
+bool dlss_runtime_found(void) { return false; }
 const TemporalEngine *dlss_engine(void) { return NULL; }
 const TemporalEngine *dlaa_engine(void) { return NULL; }
 void dlss_set_frame(const DlssFrame *frame) { (void)frame; }

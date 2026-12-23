@@ -48,8 +48,9 @@ void input_reset(void);
 extern "C" void difficulty_draw(float scale);  // difficulty.mm
 extern "C" void randomizer_draw(float scale);  // randomizer.mm (SKY-94)
 extern "C" void cheats_draw(float scale);  // cheats.mm
-#if defined(__linux__) && defined(__x86_64__)
-extern "C" void fsr_install_menu_row(void);  // fsr_install.mm: "Install FSR 4", only while FSR's library is missing
+#if (defined(__linux__) || defined(_WIN32)) && defined(__x86_64__) && !defined(__ANDROID__)
+extern "C" void fsr_install_menu_row(void);   // fsr_install.mm: "Install FSR", only while FSR's library is missing
+extern "C" void dlss_install_menu_row(void);  // fsr_install.mm: "Install DLSS", on an NVIDIA GPU without its runtime
 #endif
 extern "C" void audio_output_apply(void);  // runtime/services/audio.c: the Sound output row applies at once
 extern "C" int movie_av1_cpu_available(void);  // runtime/hle/movie.c: an AV1 CPU decoder (dav1d) in this FFmpeg build
@@ -637,7 +638,7 @@ static void tab_display(void) {
             g_settings.upscaler = on ? UPSCALE_FSR : UPSCALE_SHARP;
             g_settings.upscaler_auto = false;
         }
-#if defined(__linux__) && defined(__x86_64__)
+#if (defined(__linux__) || defined(_WIN32)) && defined(__x86_64__) && !defined(__ANDROID__)
         fsr_install_menu_row();
 #endif
         on = gpu_caps_selected_is(GPU_ENGINE_DLSS);
@@ -657,6 +658,9 @@ static void tab_display(void) {
             g_settings.upscaler = on ? UPSCALE_DLSS : UPSCALE_SHARP;
             g_settings.upscaler_auto = false;
         }
+#if (defined(__linux__) || defined(_WIN32)) && defined(__x86_64__) && !defined(__ANDROID__)
+        dlss_install_menu_row();
+#endif
     }
 #endif
 #ifndef __APPLE__

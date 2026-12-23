@@ -179,31 +179,19 @@ static void *update_thread(void *) {
             p = c ? c + 1 : p + strlen(p);
         }
     } else {
-#ifdef _WIN32
-        const char *sr = getenv("SystemRoot");
-        std::string curl = std::string(sr ? sr : "C:\\Windows") + "\\System32\\curl.exe";
-#else
-        std::string curl = "/usr/bin/curl";
-#endif
-        std::string out = std::string(rt_data_root()) + "/cache/releases.json";
-        mkdir((std::string(rt_data_root()) + "/cache").c_str(), 0755);
-        const char *av[] = {curl.c_str(), "-fsSL", "--max-time", "15", "-H", "Accept: application/vnd.github+json",
-                            "-A", "SkywardRecomp/" LARECOMP_VERSION, RELEASES_URL, NULL};
-        PlatProc p = plat_spawn(av, out.c_str(), false);
-        if (!p || plat_proc_wait(p, true) != 0) {
-            remove(out.c_str());
+        // (the app's own downloader, not the system's curl: Wine has none, and some Windows 10 editions neither)
+        ModsHttpOpts opts;
+        mods_http_defaults(&opts);
+        opts.max_bytes = 8u << 20, opts.timeout_ms = 15000;
+        char err[256] = "";
+        const auto take = [](const void *b, size_t n, uint64_t, void *to) { ((std::string *)to)->append((const char *)b, n); return true; };
+        if (!mods_http_get(RELEASES_URL, &opts, take, &body, err, sizeof err)) {
+            fprintf(stderr, "[launcher] update check failed: %s\n", err);
             pthread_mutex_lock(&g_update_lock);
             g_update_state = 3;
             pthread_mutex_unlock(&g_update_lock);
             return NULL;
         }
-        if (FILE *f = fopen(out.c_str(), "rb")) {
-            char buf[8192];
-            size_t n;
-            while ((n = fread(buf, 1, sizeof buf, f)) > 0 && body.size() < (8u << 20)) body.append(buf, n);
-            fclose(f);
-        }
-        remove(out.c_str());
     }
     std::string best;
     // (a test build ranks just below the release it previews; other test builds rank -1: never offered)

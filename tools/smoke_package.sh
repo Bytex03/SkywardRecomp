@@ -56,5 +56,13 @@ for opt in "-O2" "-O1" "-O0 -Xclang -disable-llvm-passes"; do
     "$ZIG_DIR/zig$X" clang --target=$LT $opt -fwrapv -ffp-contract=off -x ir -c - -o "$T/u.o" < "$T/u.ll" && [ -s "$T/u.o" ] ||
         fail "the shipped compiler does not compile the game code's units ($opt)"
 done
+# (Windows: gamebuild.c c_compiler_plain compiles the C units without zig's cache, with the headers the package has)
+case $LT in *windows*)
+    CF=(); for f in $GENFLAGS; do case $f in *'$'*|*')') ;; *) CF+=("$f") ;; esac; done
+    for c in gamelib_entry simd_ffi excl_ffi; do
+        "$ZIG_DIR/zig$X" clang --target=$LT -nostdinc -isystem "$ZIG_DIR/lib/include" -isystem "$ZIG_DIR/lib/libc/include/any-windows-any" \
+            "${CF[@]}" -D_FILE_OFFSET_BITS=64 -I"$PKG/gamelib-src" -c "$PKG/gamelib-src/$c.c" -o "$T/$c.o" || fail "the shipped compiler does not compile $c.c without its cache"
+    done ;;
+esac
 ! grep -qa __ubsan_handle "$T/t.o" "$T/e.o" || fail "UBSan handlers in the game code objects"
 echo "smoke: $PKG ok (generator starts, shipped zig compiles gamelib-src and LLVM units, no UBSan)"

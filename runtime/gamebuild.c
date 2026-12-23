@@ -617,6 +617,23 @@ static bool ll_with_zig(const Tools *t) { return t->zig && !strcmp(t->llcc, t->c
 #else
 #define ZIG_CLANG_TARGET "--target=" ZIG_TARGET
 #endif
+#ifdef _WIN32
+// The C units with the bundled zig: as plain clang too. `zig cc` goes through its compile cache, which Wine can't lock
+// ("checking cache failed: manifest_create Unexpected": no game code there at all). The headers are the ones `zig cc`
+// would take, from the lib folder beside it (tools/zig_slim.sh keeps what the units include).
+static void c_compiler_plain(Args *a, const Tools *t) {
+    char dir[1100], inc[1200];
+    snprintf(dir, sizeof dir, "%s", t->cc);
+    char *s1 = strrchr(dir, '/'), *s2 = strrchr(dir, '\\'), *s = s2 > s1 ? s2 : s1;
+    if (s) *s = 0;
+    else snprintf(dir, sizeof dir, ".");
+    add(a, t->cc), add(a, "clang"), add(a, ZIG_CLANG_TARGET), add(a, "-nostdinc");
+    snprintf(inc, sizeof inc, "%s" SEP "lib" SEP "include", dir);
+    add(a, "-isystem"), add(a, inc);
+    snprintf(inc, sizeof inc, "%s" SEP "lib" SEP "libc" SEP "include" SEP "any-windows-any", dir);
+    add(a, "-isystem"), add(a, inc);
+}
+#endif
 static void ll_compiler(Args *a, const Tools *t) {
     add(a, t->llcc);
     if (ll_with_zig(t)) add(a, "clang"), add(a, ZIG_CLANG_TARGET);
@@ -639,8 +656,16 @@ static unsigned long long unit_cost(const Unit *u) { return u->bytes * (u->ll &&
 static PlatProc start_compile(const Tools *t, const Unit *u) {
     Args a = {0};
     if (u->ll) ll_compiler(&a, t);
+#ifdef _WIN32
+    else if (t->zig) c_compiler_plain(&a, t);
+#endif
     else compiler(&a, t);
-    add_cflags(&a, t->zig && !u->ll, u->ll ? ll_level(u) : NULL);
+#ifdef _WIN32
+    const bool zig_names = false;  // (clang's own CPU names)
+#else
+    const bool zig_names = t->zig && !u->ll;
+#endif
+    add_cflags(&a, zig_names, u->ll ? ll_level(u) : NULL);
     char inc[1200];
     snprintf(inc, sizeof inc, "-I%s", t->inc);
     add(&a, inc);

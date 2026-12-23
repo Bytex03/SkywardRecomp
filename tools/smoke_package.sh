@@ -50,8 +50,10 @@ ZIG=("$ZIG_DIR/zig$X" cc ${TARGET:+-target "$TARGET"} $GENFLAGS -I"$PKG/gamelib-
 "${ZIG[@]}" -c "$PKG/gamelib-src/gamelib_entry.c" -o "$T/e.o" || fail "gamelib-src does not compile"
 # a unit of the game code (LLVM IR, from stdin), as runtime/gamebuild.c ll_compiler and ll_level compile it
 printf 'define i64 @smoke_ir(i64 %%a) {\n  %%b = add i64 %%a, 1\n  ret i64 %%b\n}\n' > "$T/u.ll"
-case ${TARGET:-$X} in aarch64-linux*) LT=aarch64-linux-gnu ;; *linux*) LT=x86_64-linux-gnu ;; aarch64-windows*) LT=aarch64-w64-windows-gnu ;;
-    .exe|*windows*) LT=x86_64-w64-windows-gnu ;; *) LT=arm64-apple-macosx15.0 ;; esac
+MACHINE=  # (Windows: what the package's own .exe is built for, from its PE header)
+if [ -n "$X" ]; then pe=$(od -An -tu4 -j60 -N4 "$PKG/skywardrecomp.exe"); MACHINE=$(od -An -tx2 -j$((pe + 4)) -N2 "$PKG/skywardrecomp.exe" | tr -d ' '); fi
+case ${TARGET:-$X$MACHINE} in aarch64-linux*) LT=aarch64-linux-gnu ;; *linux*) LT=x86_64-linux-gnu ;; aarch64-windows*|.exeaa64) LT=aarch64-w64-windows-gnu ;;
+    .exe*|*windows*) LT=x86_64-w64-windows-gnu ;; *) LT=arm64-apple-macosx15.0 ;; esac
 for opt in "-O2" "-O1" "-O0 -Xclang -disable-llvm-passes"; do
     "$ZIG_DIR/zig$X" clang --target=$LT $opt -fwrapv -ffp-contract=off -x ir -c - -o "$T/u.o" < "$T/u.ll" && [ -s "$T/u.o" ] ||
         fail "the shipped compiler does not compile the game code's units ($opt)"

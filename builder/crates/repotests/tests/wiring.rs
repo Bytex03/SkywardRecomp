@@ -97,7 +97,7 @@ fn prepare_windowless() {
 /// folder, its sound bank marks it (issue #30: the start screen found such a game, copied and built it, then refused it).
 /// Stand-ins only: a header with 1.0.0's build ID and empty files. Skips without the app.
 #[test]
-fn prepare_accepts_a_romfs_without_region_common() {
+fn prepare_windowless_romfs_without_region_common() {
     let app = root().join("build").join(format!("skywardrecomp{}", exe_suffix()));
     if !app.exists() {
         return eprintln!("SKIP {} is not built (make build/skywardrecomp)", app.display());

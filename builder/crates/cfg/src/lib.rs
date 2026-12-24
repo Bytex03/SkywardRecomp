@@ -467,7 +467,16 @@ impl<'a> JtCtx<'a> {
                 // W/X, FCVT to W/X: opcode bits 15..10 = 0) can change the integer file; an FP-dest op must not drop a
                 // GP value the table math holds. A `fneg s10, s15` scheduled between the table load and `br x10`
                 // used to clear x10 here and made the switch unresolvable (its br became a runtime dispatch).
-                if bits32(w, 10, 6) == 0 && rd < 31 {
+                //
+                // GP->FP conversions share bits 15..10 == 0 with the FP->GP ones: in the scalar-FP
+                // integer-conversion class (bits 30..24 = 11110, bit 21 set) opcode bits 18..16 =
+                // 111/010/011 is FMOV-from-GP / SCVTF / UCVTF, whose destination is the FP register Rd
+                // only (SS HD 1.0.0 0x7dfe98 `fmov s10, wzr` between the index add and `br x10` cleared
+                // x10 here, leaving that switch unresolved -- issue #107). 110/000/001 there (FMOV-to-GP,
+                // FCVT-to-int) really do write the GP Rd and still drop it.
+                let gp_to_fp =
+                    bits32(w, 24, 7) == 0b0011110 && bits32(w, 21, 1) == 1 && matches!(bits32(w, 16, 3), 2 | 3 | 7);
+                if bits32(w, 10, 6) == 0 && !gp_to_fp && rd < 31 {
                     regs[rd as usize] = None;
                 }
                 Ok(JtFlow::Next)
@@ -1914,6 +1923,67 @@ mod tests {
             f.jump_tables.get(&(BASE + 0x20)),
             Some(&BTreeSet::from([BASE + 0x24, BASE + 0x28, BASE + 0x2C, BASE + 0x30]))
         );
+    }
+
+    // Issue #107 (SS HD 1.0.0 main 0x7dfe50, Fire Sanctuary Ghirahim):
+    // `fmov s10, wzr` is scheduled between the jump-table index add and `br x10`
+    // (`add x10,x10,x11,lsl #2; fmov s10,wzr; br x10` at 0x7dfe90..9c). It shares
+    // bits 15..10 == 0 with the FP->GP conversions, so the interpreter dropped
+    // GP x10, the switch stayed unresolved, and its `br` became a runtime
+    // dispatch to an interior case block (`no function at 70007dfec4` /
+    // `70007dff04`, lr = the `bl` at 0x7dedb0). GP->FP conversions (FMOV from GP,
+    // SCVTF/UCVTF: opcode bits 18..16 = 7/2/3 in the bit-21 integer-conversion
+    // class) write only the FP register and must not clear x10; the FP->GP forms
+    // (`fmov w10,s9`) still must, or a computed target could be trusted stale.
+    #[test]
+    fn cfg_jump_table_survives_gp_to_fp_move_between_add_and_br() {
+        // (word, resolves?) -- GP->FP forms resolve; the FP->GP form must not.
+        let variants: [(u32, bool); 4] = [
+            (0x1E27_03EA, true),  // fmov s10, wzr  (the 0x7dfe98 word itself)
+            (0x1E22_012A, true),  // scvtf s10, w9
+            (0x1E23_012A, true),  // ucvtf s10, w9
+            (0x1E26_012A, false), // fmov w10, s9 (writes x10: recovery must fail)
+        ];
+        for (mid_word, resolves) in variants {
+            let words = [
+                0x1100_0421, // add w1, w1, #1
+                0x7100_0C3F, // cmp w1, #3
+                0x5400_0168, // b.hi BASE+0x34 (default)
+                0x1000_0169, // adr x9, BASE+0x38 (table)
+                0x1000_00AA, // adr x10, BASE+0x24 (first case)
+                0x3861_692B, // ldrb w11, [x9, x1]
+                0x8B0B_094A, // add x10, x10, w11, lsl #2
+                mid_word,    // between the add and the br
+                0xD61F_0140, // br x10
+                RET,         // BASE+0x24 case0
+                RET,         // BASE+0x28 case1
+                RET,         // BASE+0x2C case2
+                RET,         // BASE+0x30 case3
+                RET,         // BASE+0x34 default
+                0x0302_0100, // BASE+0x38 table bytes: offsets 0,1,2,3
+            ];
+            let img = image(&words, vec![], vec![]);
+            let cfg = discover(&img, &[0]);
+            let f = &cfg.functions[&BASE];
+            if resolves {
+                assert_eq!(
+                    f.jump_tables.get(&(BASE + 0x20)),
+                    Some(&BTreeSet::from([BASE + 0x24, BASE + 0x28, BASE + 0x2C, BASE + 0x30])),
+                    "word {mid_word:#010x} must not clear x10"
+                );
+            } else {
+                // `fmov w10, s9` is also rd==10 for computed_target, so no
+                // 'all' fallback either: the br must simply stay unresolved
+                // (no entry), never the resolved case set computed from a
+                // stale x10.
+                let cases = BTreeSet::from([BASE + 0x24, BASE + 0x28, BASE + 0x2C, BASE + 0x30]);
+                assert_ne!(
+                    f.jump_tables.get(&(BASE + 0x20)),
+                    Some(&cases),
+                    "word {mid_word:#010x} writes x10 and must leave the br unresolved"
+                );
+            }
+        }
     }
 
     // Review fix 3 (concrete-EA store): the window stores w11=-8

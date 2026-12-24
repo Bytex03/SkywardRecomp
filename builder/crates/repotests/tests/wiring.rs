@@ -128,6 +128,40 @@ fn prepare_windowless_romfs_without_region_common() {
     assert!(out.contains("Game code not built") || out.contains("The game code didn't build"), "{out}");
 }
 
+// ------------------------------------------------------------------------------------------------ script modes
+
+/// A script that is run by its path (not through `bash`) must be executable in git, or the Linux and macOS jobs stop
+/// with "Permission denied". The mode comes from the index: a checkout on a disk without file modes (core.filemode
+/// off) ignores chmod, and two new release scripts went out as 100644 that way.
+#[test]
+fn scripts_run_by_path_are_executable() {
+    let git = |args: &[&str]| {
+        let out = std::process::Command::new("git").args(args).current_dir(root()).output().unwrap();
+        assert!(out.status.success(), "git {args:?}: {}", String::from_utf8_lossy(&out.stderr));
+        String::from_utf8(out.stdout).unwrap()
+    };
+    let (mut bad, mut seen) = (Vec::new(), 0);
+    for file in git(&["ls-files", ".github/workflows", "tools", "Makefile"]).lines() {
+        if !(file.ends_with(".yml") || file.ends_with(".sh") || file == "Makefile") {
+            continue;
+        }
+        for line in read(file).lines() {
+            let line = line.trim().trim_start_matches("- ").trim_start_matches("run: ").trim_start_matches('@');
+            // the command of the line, after any VAR=value in front of it
+            let Some(cmd) = line.split_whitespace().find(|w| !w.contains('=')) else { continue };
+            if !(cmd.starts_with("tools/") && cmd.ends_with(".sh")) {
+                continue;
+            }
+            seen += 1;
+            if !git(&["ls-files", "-s", "--", cmd]).starts_with("100755") {
+                bad.push(format!("{file} runs {cmd}, which is not executable: git update-index --chmod=+x {cmd}"));
+            }
+        }
+    }
+    assert!(seen > 10, "found only {seen} scripts run by path: the check no longer reads them");
+    assert!(bad.is_empty(), "{}", bad.join("\n"));
+}
+
 // ------------------------------------------------------------------------------------------------ builder CI wiring
 
 /// Builder CI wiring: the Rust builder's tests (the cargo workspace, which includes this crate) actually run in CI;

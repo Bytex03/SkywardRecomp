@@ -88,7 +88,7 @@ jobs:
 
       - name: Download and verify ARM64 Zig 0.17.0
         run: |
-          env ZIG_TARGET=aarch64-windows bash tools/fetch_zig.sh
+          env ZIG_TARGET=aarch64-windows bash tools/fetch_zig_retry.sh
           cargo run -q --release --locked --manifest-path builder/Cargo.toml -p skyward-tools -- arm64-pe-audit --file build/zig/zig.exe
           build/zig/zig.exe version
 

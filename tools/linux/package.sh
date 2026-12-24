@@ -42,7 +42,7 @@ fi
 # the app alone (the game code is built on the player's machine)
 make -j"$JOBS" B="$B" DEPS="$P" SHADERC=-lshaderc_shared "${MAKEARGS[@]}" "$B/skywardrecomp"
 if nm "$B/skywardrecomp" | grep ' f_70' >/dev/null; then echo "$B/skywardrecomp has game code linked in"; exit 1; fi
-ZIG_TARGET=$ARCH-linux tools/fetch_zig.sh
+ZIG_TARGET=$ARCH-linux tools/fetch_zig_retry.sh
 
 # ---- AppDir
 rm -rf "$APPDIR" && mkdir -p "$APPDIR/usr/bin" "$APPDIR/usr/lib"

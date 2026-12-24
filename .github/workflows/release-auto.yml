@@ -60,6 +60,7 @@ jobs:
         env:
           TAG: ${{ inputs.tag || github.event.release.tag_name || github.ref_name }}
           EVENT: ${{ github.event_name }}
+          PUBLISH: ${{ github.event_name != 'workflow_dispatch' || inputs.publish }}
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
@@ -82,6 +83,10 @@ jobs:
           # an existing tag must already point at this commit
           if TAGGED=$(gh api "repos/$GITHUB_REPOSITORY/commits/refs/tags/$TAG" -q .sha 2>/dev/null); then
             [ "$TAGGED" = "$SHA" ] || { echo "::error::tag $TAG exists at $TAGGED, not at $SHA"; exit 1; }
+          # a new tag is made by the publish step, and GitHub refuses (403) Actions' own token a commit whose workflow
+          # files differ from main's: said here, not after all the builds (v0.9.2)
+          elif [ "$PUBLISH" = true ] && ! git diff --quiet origin/main "$SHA" -- .github/workflows; then
+            echo "::error::no tag $TAG yet, and $SHA has other workflow files than main: push the tag first, or release main's head"; exit 1
           fi
           # a real release is built from main (its history holds every fix), not from a side branch
           if [[ $TAG != test-* && $TAG != ci-test-* ]] && ! git merge-base --is-ancestor "$SHA" origin/main; then
@@ -171,7 +176,7 @@ jobs:
         run: |
           make gen-helper extract-helper
       - name: Compiler for the player's machine
-        run: tools/fetch_zig.sh
+        run: tools/fetch_zig_retry.sh
       # (make dist: the exe holds no game code, no GPL codec libraries)
       # NVIDIA DLSS / DLAA and DLSS Frame Generation (x86-64 only: NVIDIA ships no ARM64 build): the pinned SDK,
       # sha256-checked, to compile the engine in; its runtime DLLs are not shipped in the zip (players download them)
@@ -349,7 +354,7 @@ jobs:
       - name: Generator helpers
         run: make gen-helper extract-helper
       - name: Compiler for the player's machine
-        run: tools/fetch_zig.sh
+        run: tools/fetch_zig_retry.sh
       - name: App and disk image
         run: make -j"$(sysctl -n hw.ncpu)" dmg
       - name: No game code
@@ -447,6 +452,17 @@ jobs:
             gh release edit "$TAG" --notes-file ../body.md
           else
             FLAGS=(--latest); [[ $TAG == test-* || $TAG == ci-test-* ]] && FLAGS=(--prerelease --latest=false)
-            gh release create "$TAG" --target "$SHA" --title "SkywardRecomp $TAG" --notes-file ../notes.md "${FLAGS[@]}" "${FILES[@]}"
+            # an existing tag gets no --target: with one, GitHub checks that commit's workflow files against main's and
+            # refuses Actions' token when they differ (403, v0.9.2). The check job proved the tag is at $SHA.
+            if gh api "repos/$GH_REPO/commits/refs/tags/$TAG" >/dev/null 2>&1; then AT=(--verify-tag); else AT=(--target "$SHA"); fi
+            gh release create "$TAG" "${AT[@]}" --title "SkywardRecomp $TAG" --notes-file ../notes.md "${FLAGS[@]}" "${FILES[@]}"
           fi
           gh release view "$TAG" --json url,isDraft,isPrerelease,assets -q '.url, .isDraft, .isPrerelease, (.assets[] | "\(.name) \(.size)")'
+      - name: What players and older versions see
+        if: ${{ !startsWith(needs.check.outputs.tag, 'ci-test-') && !startsWith(needs.check.outputs.tag, 'test-') }}
+        env:
+          TAG: ${{ needs.check.outputs.tag }}
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          [ ! -f tools/verify_release.sh ] || bash tools/verify_release.sh "$TAG"  # (a tag from before the script: none)

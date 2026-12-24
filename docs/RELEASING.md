@@ -52,6 +52,21 @@ If any job fails, nothing is published. The release notes are `docs/release-note
 - **A release made by hand** on GitHub (tag = `LARECOMP_VERSION`): the workflow attaches the files and appends its notes
   below yours. One that already has a Windows zip is left alone.
 
+## What has stopped a release before
+
+- **A workflow change that never ran.** Build every package first, with nothing published:
+  `gh workflow run release-auto.yml --ref <branch> -f tag=ci-test-<anything> -f publish=false`. That run does not reach
+  the `publish` job.
+- **HTTP 403 when publishing** (v0.9.2): Actions' token may not point a release at a commit whose workflow files differ
+  from main's. A tag that already exists is released without `--target`; a new tag must be on a commit with main's
+  workflows (the `check` job stops early otherwise). Publishing by hand from a run's artifacts is the last resort; run
+  `tools/verify_release.sh <tag>` afterwards.
+- **A draft that a job needs.** `update-from-090` downloads the v0.9.0 draft's Windows zip: don't delete that draft.
+- **A download or a runner that failed for a moment** (`ziglang.org` not resolving, no macOS runner free): use
+  "Re-run failed jobs". `tools/fetch_zig_retry.sh` retries the compiler; do not edit `tools/fetch_zig.sh` for this (it is
+  part of the game code's ID).
+- **A red main** (a merged pull request that failed `cargo fmt`): merge only with the `builder` check green.
+
 ## Before publishing: players on older versions
 
 The update button of an installed version is code you can no longer change. Before a tag goes out:

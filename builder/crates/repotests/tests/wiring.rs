@@ -136,7 +136,10 @@ fn prepare_windowless_romfs_without_region_common() {
 #[test]
 fn scripts_run_by_path_are_executable() {
     let git = |args: &[&str]| {
-        let out = std::process::Command::new("git").args(args).current_dir(root()).output().unwrap();
+        // (the CI container runs as another user than the one that checked the repo out: git refuses without this)
+        let mut cmd = std::process::Command::new("git");
+        cmd.args(["-c", "safe.directory=*"]).args(args).current_dir(root());
+        let out = cmd.output().unwrap();
         assert!(out.status.success(), "git {args:?}: {}", String::from_utf8_lossy(&out.stderr));
         String::from_utf8(out.stdout).unwrap()
     };

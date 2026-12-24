@@ -199,7 +199,45 @@ jobs:
           mkdir build/smoke-win
           unzip -q build/dist/SkywardRecomp-*-windows.zip -d build/smoke-win
           tools/smoke_package.sh build/smoke-win/SkywardRecomp
-      # every installed 0.9.0 updates itself to this zip: its own helper, on real Windows, over its own package
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows
+          path: build/dist/*.zip
+          if-no-files-found: error
+          compression-level: 0  # (already compressed)
+
+  # every installed 0.9.0 updates itself to this zip: its own helper, on real Windows, over its own package.
+  # A job of its own: the 0.9.0 release is a draft (not offered to anyone), and only a token that may write can download
+  # a draft's files. The build jobs keep their read-only one. Keep that draft: this job needs its Windows zip.
+  update-from-090:
+    needs: [check, windows]
+    if: needs.check.outputs.skip != 'true'
+    runs-on: windows-2022
+    permissions:
+      contents: write  # (only to see the draft; nothing here writes)
+    defaults:
+      run:
+        shell: msys2 {0}
+    steps:
+      - name: LF line endings, as tools/setup_windows.ps1 sets for clones
+        shell: pwsh
+        run: git config --global core.autocrlf false
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.check.outputs.sha }}
+          persist-credentials: false
+      - uses: msys2/setup-msys2@v2
+        with:
+          msystem: UCRT64
+          update: true
+          install: diffutils unzip
+          pacboy: clang:p lld:p gcc:p libarchive:p vulkan-loader:p  # (vulkan-1.dll: a player has it from the GPU driver)
+      - name: Separate the clang drivers  # (see the windows job)
+        run: for n in clang clang++ clang-cpp; do f=$MINGW_PREFIX/bin/$n.exe; cp "$f" "$f.new"; mv -f "$f.new" "$f"; done
+      - uses: actions/download-artifact@v4
+        with:
+          name: windows
+          path: build/dist
       - name: Download 0.9.0 and its updater
         shell: pwsh
         env:
@@ -210,12 +248,6 @@ jobs:
           gh api -H "Accept: application/vnd.github.raw+json" "repos/$env:GITHUB_REPOSITORY/contents/runtime/ui/update_install.h?ref=v0.9.0" > build/v090/update_install.h
       - name: Update from 0.9.0
         run: bash tools/test_update_from_090.sh build/v090/SkywardRecomp-v0.9.0-windows.zip build/dist/SkywardRecomp-*-windows.zip build/v090/update_install.h
-      - uses: actions/upload-artifact@v4
-        with:
-          name: windows
-          path: build/dist/*.zip
-          if-no-files-found: error
-          compression-level: 0  # (already compressed)
 
   # Native Windows ARM64, on a runner of its own: ci-arm64.yml, which also proves every exe and DLL in the zip is ARM64
   windows-arm64:
@@ -338,7 +370,7 @@ jobs:
           compression-level: 0
 
   publish:
-    needs: [check, tests, windows, windows-arm64, linux, macos]
+    needs: [check, tests, windows, update-from-090, windows-arm64, linux, macos]
     # (every platform or nothing: the release is offered to every installed version at once, and one without a file
     # for its platform can't update. A job that no runner took: "Re-run failed jobs".)
     # (a run started by hand with "publish" off stops here: nothing a player's update check could see)

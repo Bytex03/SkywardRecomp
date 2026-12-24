@@ -27,7 +27,8 @@ AppImages, checks the packages, and publishes them on a GitHub release with a `S
 |---|---|
 | `check` | tag == `LARECOMP_VERSION` at the commit (else it fails with the two values); the commit is on `main`; an existing tag points at this commit; the Makefile still has `-fno-sanitize=undefined` |
 | `tests` | `builder/crates/repotests/tests/ctests.rs`, `builder/crates/repotests/tests/gamebuild_resume.rs`, `builder/crates/repotests/tests/native_tests.rs`, `builder/crates/repotests/tests/native_tests.rs`, `builder/crates/extractor/tests/` (the 1.0.1 update merge) in the CI container |
-| `windows` | the same tests under MSYS2 (real junctions), `make dist`, no-game-code scan, package smoke check, then 0.9.0's own updater over 0.9.0's package (`tools/test_update_from_090.sh`) |
+| `windows` | the same tests under MSYS2 (real junctions), `make dist`, no-game-code scan, package smoke check |
+| `update-from-090` | 0.9.0's own updater over 0.9.0's package, onto the new zip (`tools/test_update_from_090.sh`; the 0.9.0 release is a draft, so keep it) |
 | `windows-arm64` | native `windows-11-arm`: `make ARCH=aarch64 dist`, `skytools arm64-pe-audit` on the app, helpers and the whole package, smoke check (also required to publish) |
 | `linux` (x86_64 + aarch64) | `make appimage`, no-game-code scan, package smoke check on the unpacked AppImage |
 | `macos` | GitHub-hosted `macos-15`: `make deps`, `make dmg`, no-game-code scan (also required to publish) |

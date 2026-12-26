@@ -817,45 +817,51 @@ static void open_pad(SDL_JoystickID id) {
 }
 
 static DualSensor dual_sensor[2];  // (sixaxis_lock)
-// Looks for the pair: the first two gamepads with a gyro, in the order they were connected (left, right; the option swaps
-// them). Runs again when a controller comes or goes or an option changes.
-static bool dual_dirty = true;
-static void dual_refresh(void) {
-    static bool was_on, was_swap;
-    if (!dual_dirty && was_on == g_settings.dual_joycon && was_swap == g_settings.dual_joycon_swap) return;
-    dual_dirty = false, was_on = g_settings.dual_joycon, was_swap = g_settings.dual_joycon_swap;
-    SDL_Gamepad *half[2] = {NULL, NULL};
-    int found = 0;
-    if (was_on) {
-        int n = 0;
-        SDL_JoystickID *ids = SDL_GetGamepads(&n);
-        for (int i = 0; ids && i < n && found < 2; i++) {
-            open_pad(ids[i]);
-            SDL_Gamepad *g = SDL_GetGamepadFromID(ids[i]);
-            if (g && SDL_GamepadHasSensor(g, SDL_SENSOR_GYRO)) half[found++] = g;
-        }
-        SDL_free(ids);
-        if (found < 2) LOG("[dual] waiting for two controllers with a gyro: %d found\n", found);
-    }
-    if (found < 2) half[0] = half[1] = NULL;
-    if (was_swap) { SDL_Gamepad *t = half[0]; half[0] = half[1], half[1] = t; }
-    if (half[0] == dual_pad[0] && half[1] == dual_pad[1]) return;
-    const bool on = half[0] != NULL, was = atomic_load(&dual_active);
+// Makes these two the pair, or ends it (both NULL).
+static void dual_set(SDL_Gamepad *left, SDL_Gamepad *right) {
+    if (left == dual_pad[DUAL_LEFT] && right == dual_pad[DUAL_RIGHT]) return;
+    const bool on = left && right, was = atomic_load(&dual_active);
     input_rumble_stop();
     pthread_mutex_lock(&sixaxis_lock);
-    for (int i = 0; i < 2; i++) dual_pad[i] = half[i], dual_sensor_reset(&dual_sensor[i]);
+    dual_pad[DUAL_LEFT] = left, dual_pad[DUAL_RIGHT] = right;
+    for (int i = 0; i < 2; i++) dual_sensor_reset(&dual_sensor[i]);
     pthread_mutex_unlock(&sixaxis_lock);
-    for (int i = 0; on && i < 2; i++) {
-        SDL_SetGamepadSensorEnabled(half[i], SDL_SENSOR_GYRO, true);
-        SDL_SetGamepadSensorEnabled(half[i], SDL_SENSOR_ACCEL, true);
-        LOG("[dual] %s: %s\n", i ? "right" : "left", SDL_GetGamepadName(half[i]));
-    }
+    for (int i = 0; on && i < 2; i++) LOG("[dual] %s: %s\n", i ? "right" : "left", SDL_GetGamepadName(dual_pad[i]));
     atomic_store(&gyro_flick_until, 0);
     atomic_store(&dual_active, on);
     if (was != on) LOG("[dual] %s\n", on ? "on: the game sees two Joy-Con" : "off: the game sees one controller");
     if (!on) gyro.sensor = false, pad_enable_sixaxis(pad);
     note_family();
     recompute_pad();
+}
+// A half needs both sensors running: the gyro turns the orientation, the accelerometer keeps it level.
+static bool dual_has_motion(SDL_Gamepad *g) {
+    return g && SDL_GamepadHasSensor(g, SDL_SENSOR_GYRO) && SDL_GamepadHasSensor(g, SDL_SENSOR_ACCEL) &&
+           SDL_SetGamepadSensorEnabled(g, SDL_SENSOR_GYRO, true) && SDL_SetGamepadSensorEnabled(g, SDL_SENSOR_ACCEL, true);
+}
+// Looks for the pair: the first two gamepads with motion sensors, in the order they were connected (left, right; the
+// option swaps them). Runs again when a controller comes or goes or an option changes.
+static bool dual_dirty = true;
+static void dual_refresh(void) {
+    static bool was_on, was_swap;
+    if (!dual_dirty && was_on == g_settings.dual_joycon && was_swap == g_settings.dual_joycon_swap) return;
+    SDL_Gamepad *half[2] = {NULL, NULL};
+    int found = 0;
+    if (g_settings.dual_joycon) {
+        int n = 0;
+        SDL_JoystickID *ids = SDL_GetGamepads(&n);
+        if (!ids) { dual_dirty = true; return; }  // (the list failed, not an empty one: the next poll tries again)
+        for (int i = 0; i < n && found < 2; i++) {
+            open_pad(ids[i]);
+            SDL_Gamepad *g = SDL_GetGamepadFromID(ids[i]);
+            if (dual_has_motion(g)) half[found++] = g;
+        }
+        SDL_free(ids);
+        if (found < 2) LOG("[dual] waiting for two controllers with motion sensors: %d found\n", found);
+    }
+    dual_dirty = false, was_on = g_settings.dual_joycon, was_swap = g_settings.dual_joycon_swap;
+    if (found < 2) dual_set(NULL, NULL);
+    else dual_set(half[was_swap], half[!was_swap]);
 }
 bool input_dual_active(void) { return atomic_load(&dual_active); }  // (Controls tab)
 static int dual_side_of(SDL_JoystickID id) {
@@ -933,9 +939,8 @@ void input_handle_event(const SDL_Event *e) {
     case SDL_EVENT_GAMEPAD_REMOVED: {
         SDL_Gamepad *g = SDL_GetGamepadFromID(e->gdevice.which);
         if (g && (g == dual_pad[0] || g == dual_pad[1])) {  // half a pair is no pair
-            atomic_store(&dual_active, false);
-            dual_pad[0] = dual_pad[1] = NULL;
             LOG("[dual] a Joy-Con went away\n");
+            dual_set(NULL, NULL);
         }
         if (g && g == pad) {
             hd_rumble_detach(pad);
@@ -1486,6 +1491,8 @@ HLE_FUNC("_ZN2nn3hid12GetNpadStateEPNS0_17NpadHandheldStateERKj", hid_state_hand
 HLE_FUNC("_ZN2nn3hid12GetNpadStateEPNS0_17NpadJoyRightStateERKj", hid_state_right) { fill_state(c); }
 
 // FullKey for player 1 only (we report docked mode, where Handheld is unavailable); JoyDual with "Two Joy-Con" on
+// The game asks for this every frame and never binds the update event below, so a pair that comes or goes in play is
+// seen at once.
 HLE_FUNC("_ZN2nn3hid15GetNpadStyleSetERKj", hid_style_set) {
     uint32_t id = *(uint32_t *)(uintptr_t)c->x[0];
     static int nlog;

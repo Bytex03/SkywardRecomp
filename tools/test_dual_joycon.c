@@ -16,7 +16,11 @@ static uint64_t input_buttons_now(void);
 #define RT_ON_RESET(fn) static void fn(void)
 #undef SERVICE
 #define SERVICE(name, fn) static void fn(Service *s, IpcReq *req, IpcResp *resp)
+static bool list_fails;  // (SDL_GetGamepads fails, as when SDL runs out of memory)
+static SDL_JoystickID *test_get_gamepads(int *n) { return list_fails ? NULL : SDL_GetGamepads(n); }
+#define SDL_GetGamepads test_get_gamepads
 #include "../runtime/hle/input.c"
+#undef SDL_GetGamepads
 #include "../runtime/services/hid_set.c"
 #undef NDEBUG
 #include <assert.h>
@@ -47,17 +51,18 @@ uint64_t g_watch_lo, g_watch_hi;  // (kernel.c: the watchpoint debug hook, unset
 void warp_test_poll(Cpu *c) { (void)c; }
 int16_t g_bind_pad[BIND_PAD_COUNT], g_bind_key[BIND_KEY_COUNT];  // (A on the bottom button, as by default)
 
-static SDL_JoystickID attach(const char *name) {
+static SDL_JoystickID attach_sensors(const char *name, int sensors) {
     SDL_VirtualJoystickDesc d;
     SDL_INIT_INTERFACE(&d);
     d.type = SDL_JOYSTICK_TYPE_GAMEPAD, d.naxes = 6, d.nbuttons = 15, d.axis_mask = 0x3f, d.button_mask = 0x7fff;
     static const SDL_VirtualJoystickSensorDesc sens[2] = {{SDL_SENSOR_GYRO, 200.0f}, {SDL_SENSOR_ACCEL, 200.0f}};
-    d.sensors = sens, d.nsensors = 2;
+    d.sensors = sens, d.nsensors = sensors;
     d.name = name, d.vendor_id = 0x1209, d.product_id = 0x0001;
     SDL_JoystickID id = SDL_AttachVirtualJoystick(&d);
     assert(id && SDL_OpenJoystick(id));  // (open already, as the start screen leaves every controller)
     return id;
 }
+static SDL_JoystickID attach(const char *name) { return attach_sensors(name, 2); }
 static void pump(void) {  // the event loop: every event to input.c, as ui_run does
     SDL_UpdateJoysticks();
     SDL_Event e;
@@ -168,8 +173,17 @@ int main(void) {
     pump();
     uint8_t s[0x28];
     assert(!input_dual_active() && style() == NPAD_STYLE_FULLKEY);  // (one half: an ordinary controller)
+    SDL_JoystickID gyro_only = attach_sensors("no accelerometer (virtual)", 1);
+    pump();
+    assert(!input_dual_active() && style() == NPAD_STYLE_FULLKEY);  // (not a half: nothing would keep it level)
+    assert(SDL_DetachVirtualJoystick(gyro_only));
+    pump();
+    list_fails = true;
     SDL_JoystickID r = attach("right (virtual)");
     pump();
+    assert(!input_dual_active());
+    list_fails = false;
+    dual_refresh();  // (the next poll, no controller event: it looks again)
     assert(input_dual_active() && style() == NPAD_STYLE_JOYDUAL && dual_side_of(l) == DUAL_LEFT && dual_side_of(r) == DUAL_RIGHT);
 
     // both held at once: ZL on the left, A on the right, both sticks (each half sends its own as the left stick)
@@ -231,7 +245,15 @@ int main(void) {
     l = attach("left (virtual)");
     pump();
     assert(input_dual_active());
+
+    // the half that is not the active pad goes away: the prompts are the other one's again
+    SDL_JoystickID other = input_active_pad() == l ? r : l, stays = other == l ? r : l;
+    assert(input_pad_family() == 0 && dual_pad[dual_side_of(stays)] == pad);
+    assert(SDL_DetachVirtualJoystick(other));
+    pump();
+    assert(!input_dual_active() && input_active_pad() == stays);
+    assert(input_pad_family() && input_pad_family() == input_family_of_type(SDL_GetGamepadType(pad)));
     SDL_Quit();
-    puts("PASS: two Joy-Con: JoyDual style, merged buttons and sticks, two sensors, swap, off, unplug");
+    puts("PASS: two Joy-Con: JoyDual style, merged buttons and sticks, two sensors, swap, off, unplug, no accelerometer, failed list");
     return 0;
 }
